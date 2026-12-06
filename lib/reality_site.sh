@@ -502,15 +502,17 @@ reality_site_status() {
     "共用 443 的网站：\((.domains // [.domain])|join("、"))" end' "$SBM_STATE"
 }
 
-# For the panel: which Reality-with-website shape is in use, and how many
-# local HTTPS sites exist (the one-click site is only offered when there are none).
+# For the panel: which Reality-with-website shape is in use, and which web
+# server (Caddy/Nginx) holds TCP/443; the one-click site is offered only when
+# neither is in use. Reads `ss` and the state only, so it stays fast.
 reality_site_status_json() {
-  local sites=0
-  sites=$(reality_site_local_sites | grep -c . || true)
-  jq -c --argjson sites "${sites:-0}" '
+  local web
+  web=$(reality_origin_web_server 2>/dev/null) || web=''
+  jq -c --arg web "$web" '
     (if .reality_origin.mode=="attach" then "attach" elif .reality_origin!=null then "legacy"
      elif .reality_site.enabled==true then "site" else "none" end) as $mode |
-    {mode:$mode, in_use:($mode!="none"), local_sites:$sites, offer_setup:($mode=="none" and $sites==0),
+    {mode:$mode, in_use:($mode!="none"), web_server:(if $web=="" then null else $web end),
+     offer_setup:($mode=="none" and $web==""),
      domain:(.reality_origin.domain // .reality_site.domain // null),
      node_id:(.reality_origin.node_id // .reality_site.node_id // null),
      server:(.reality_origin.server // .reality_site.server // null)}' "$SBM_STATE"

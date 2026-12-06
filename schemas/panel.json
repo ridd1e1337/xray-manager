@@ -1528,8 +1528,10 @@
         "hide_empty": true
        },
        {
-        "label": "本机网站",
-        "path": "local_sites"
+        "label": "443 上的网站程序",
+        "path": "web_server",
+        "kind": "mono",
+        "empty": "无"
        }
       ]
      },
