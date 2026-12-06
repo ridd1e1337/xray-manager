@@ -4,6 +4,16 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.57
+
+- Reality 新增「网站在 Cloudflare 后」方式：`xm reality setup 伪装域名 --cloudflare-origin [--node ID] [--redirect URL]`，
+  面板「Reality 伪装站」里同名一项，菜单 `reality → 7`。适用于本机网站都套 Cloudflare、源站只放行 Cloudflare 的机器：
+  网站继续占用 443，nftables 只把非 Cloudflare 来源的 443 重定向给 Reality 节点（对外端口 443），直连节点端口丢弃；
+  未认证连接交给只认伪装域名的独立本机 Caddy（证书走 TLS-ALPN 自动续期），探测者看不到网站证书。
+  一次完成灰云 DNS（有 Cloudflare 凭据时）、节点、重定向、开机加载、UFW 放行和伪装站，失败整体回滚；
+  Cloudflare 地址段随每日维护更新，重定向表丢失时自动重新加载。`xm reality status` 与健康检查会报告重定向规则缺失、
+  UFW 没有放行节点端口（例如整理防火墙时被删）、伪装站停止或证书将过期。`xm reality detach` 全部撤掉并删除脚本添加的 DNS 记录。
+
 ## 0.1.0-alpha.56
 
 - 每日证书续签检查（`xm cert renew`，定时器 `xm-acme-renew`）不再无条件重启 Xray：只有 acme.sh 真正换了证书时才重新部署并重启。

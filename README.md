@@ -9,7 +9,7 @@ Rocky、Alma、Fedora、Arch、openSUSE）。
 配置目录、服务名、端口和防火墙表互不重叠。TUIC、AnyTLS、NaiveProxy、ShadowTLS、Snell 等
 sing-box 协议请使用 sb-manager。
 
-当前版本：`0.1.0-alpha.56`
+当前版本：`0.1.0-alpha.57`
 
 ## 安装
 
@@ -121,6 +121,13 @@ xm tools reality-check www.apple.com             # REALITY 目标是否合适；
   之后 `xm reality site add 域名 [--proxy 本机端口]` 继续加网站，手写的 `listen 443 ssl` 站点用
   `xm reality sync` 接入；所有网站域名都可作为 SNI。`xm reality detach` 恢复网站直接监听 443，
   只还原迁移过的 `listen` 行，后来加的网站和修改都保留。`xm mux setup` 另提供 SNI 分流方式。
+- **网站都套了 Cloudflare 时共用 443**：`xm reality setup 伪装域名 --cloudflare-origin [--redirect https://主站]`。
+  网站继续占用 443 不动；nftables 把来自 Cloudflare 以外地址的 443 重定向到 Reality 节点（节点监听高位端口，
+  分享链接写 443），直连节点端口一律丢弃。未认证的连接交给一个只在本机监听、只认伪装域名的独立 Caddy，
+  探测者看不到网站证书；证书由它经 TLS-ALPN 自动申请续期。伪装域名需是灰云并指向本机（配置了 Cloudflare DNS
+  凭据时自动添加，解除时删除）。UFW 开启时自动放行节点端口——以后整理防火墙请保留这条，否则节点不通；
+  `xm reality status` 和健康检查会逐项检查重定向规则、防火墙放行、伪装站和证书。Cloudflare 地址段每天随维护任务更新。
+  `xm reality detach` 全部撤掉，网站不受影响。
 - **接入已有的中心 Sub-Store**：面板 `16 → 13` 或
   `echo 'https://域名/后端路径' | xm substore remote set - --name jp-aws --tag 主节点库`。本机不装 Sub-Store，
   节点作为中心的一个来源推送过去，之后节点变化时后台自动更新；中心网页上的改名、标签与处理规则保留。

@@ -11,7 +11,7 @@ Simplified example:
 ```json
 {
   "schema_version": 2,
-  "manager_version": "0.1.0-alpha.56",
+  "manager_version": "0.1.0-alpha.57",
   "settings": {
     "log_level": "warn",
     "default_server_address": "",
@@ -135,6 +135,18 @@ journaled under `var/website-mux/` so `xm mux detach` can restore them.
 real HTTPS site (`node_id`, `domain`, `server`, `binary`, `config`, `backend_port`,
 `journal`). Overrides are refused for that node; detach restores the site and
 disables the node while keeping credentials.
+
+`reality_origin` is the alternative for hosts whose websites all sit behind Cloudflare
+(`node_id`, `domain`, `handshake_port`, `http_port`, `interfaces`, `redirect`, `ufw`).
+The websites keep TCP/443; nftables table `xm_reality_origin` redirects TCP/443 arriving on
+`interfaces` from non-Cloudflare addresses to the node's port and drops direct connections
+to it. The node keeps its own `port`, has `public_port` 443 and handshakes with the loopback
+Caddy (`xm-reality-caddy`, `etc/reality-origin/Caddyfile`, data under
+`var/reality-origin/caddy`) on `handshake_port`. The table is rendered from the cached
+`var/reality-origin/ranges/ipv{4,6}.txt` into `etc/reality-origin/redirect.nft`, which
+`xm-reality-redirect` loads with `nft -f` at boot; maintenance refreshes the ranges daily.
+`ufw:true` means UFW was active and must allow the node port. It excludes `reality_site`
+and `nginx_stream`.
 
 ## Other components
 
