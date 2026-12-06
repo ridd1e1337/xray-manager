@@ -4,6 +4,11 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.65
+
+- Reality 节点的握手目标在外部（不是本机回落入口）时，生成的 Xray 配置自动带回落限速：未认证的连接前 512 KB 不限，之后上下行各 32 KB/s（`limitFallbackUpload` / `limitFallbackDownload`），防止别人借这台服务器做中转刷流量。打开网页和探测不受影响；「偷自己」节点的回落只到本机网站，不限速。节点扩展里手动设置的数值优先。
+- 新建 Reality 节点或修改握手目标时，目标解析到 Cloudflare 就拒绝（会被当成 Cloudflare 中转刷流量）；已有节点不受影响。
+
 ## 0.1.0-alpha.64
 
 - 面板「与本机网站共用 443」表单改成看得懂的样子：伪装网站从手填改为下拉选择，选项由新增的 `xm reality scan --json` 给出（本机直连的网站，以及 DNS 凭据能管理的每个 Cloudflare 区域下的新子域名 `static.区域`，解析和证书自动处理）；说明、字段名和确认文字改成大白话，字段顺序为伪装网站 / 节点 / 跳转地址。

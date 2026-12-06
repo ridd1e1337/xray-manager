@@ -229,6 +229,15 @@ xray_inbound_for_node() {
       --arg private "$(jq -r '.reality_private_key' <<<"$secret")" --arg short_id "$(jq -r '.reality_short_id' <<<"$secret")" \
       --argjson xver "$(jq -c '.reality_xver // 0' <<<"$node")" \
       '.streamSettings += {security:"reality",realitySettings:{show:false,target:$target,xver:$xver,serverNames:([$server_name]+($extra-[$server_name])),privateKey:$private,shortIds:[$short_id]}}' <<<"$rendered") || return 1
+    # An external target relays every unrecognised connection, so throttle
+    # that path after a page's worth of data; nobody can use this server as a
+    # free relay. Loopback targets (sharing 443 with local websites) only reach
+    # this host's own sites and stay unlimited. Values set in the node's
+    # extension override these.
+    if ! [[ "$(jq -r '.handshake_server // ""' <<<"$node")" =~ ^(127\.|::1$|localhost$) ]]; then
+      rendered=$(jq --argjson after "${SBM_REALITY_FALLBACK_AFTER:-524288}" --argjson rate "${SBM_REALITY_FALLBACK_RATE:-32768}" \
+        '.streamSettings.realitySettings += {limitFallbackUpload:{afterBytes:$after,bytesPerSec:$rate},limitFallbackDownload:{afterBytes:$after,bytesPerSec:$rate}}' <<<"$rendered") || return 1
+    fi
   elif [[ "$security" == tls ]]; then
     rendered=$(jq --arg cert "$SBM_CERTS/$domain/fullchain.pem" --arg key "$SBM_CERTS/$domain/key.pem" \
       '.streamSettings += {security:"tls",tlsSettings:{certificates:[{certificateFile:$cert,keyFile:$key}]}}' <<<"$rendered") || return 1

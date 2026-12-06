@@ -9,7 +9,7 @@ Rocky、Alma、Fedora、Arch、openSUSE）。
 配置目录、服务名、端口和防火墙表互不重叠。TUIC、AnyTLS、NaiveProxy、ShadowTLS、Snell 等
 sing-box 协议请使用 sb-manager。
 
-当前版本：`0.1.0-alpha.64`
+当前版本：`0.1.0-alpha.65`
 
 ## 安装
 
@@ -31,6 +31,7 @@ xm
 ```
 
 1. 输入 `2` 添加节点 → `1` VLESS → 一路回车，得到推荐的 VLESS + REALITY（Vision）节点。
+   握手目标在外部的 REALITY 节点会自动对未认证连接限速（前 512 KB 不限，之后 32 KB/s），握手目标不能是套了 Cloudflare 的网站，免得被人当成中转刷流量。
 2. 复制屏幕上的分享链接或扫二维码，导入 v2rayN / v2rayNG / Shadowrocket / Clash Verge 等客户端。
 3. 输入 `3` 管理节点：添加用户、设置流量和到期、生成该用户的订阅链接。
 
