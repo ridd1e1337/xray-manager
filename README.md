@@ -9,7 +9,7 @@ Rocky、Alma、Fedora、Arch、openSUSE）。
 配置目录、服务名、端口和防火墙表互不重叠。TUIC、AnyTLS、NaiveProxy、ShadowTLS、Snell 等
 sing-box 协议请使用 sb-manager。
 
-当前版本：`0.1.0-alpha.60`
+当前版本：`0.1.0-alpha.61`
 
 ## 安装
 
@@ -120,7 +120,7 @@ xm tools reality-check www.apple.com             # REALITY 目标是否合适；
   `xm reality setup 域名`。域名已是本机网站就直接使用（不装 OpenList），否则自动建一个 OpenList 网站。
   之后 `xm reality site add 域名 [--proxy 本机端口]` 继续加网站，手写的 `listen 443 ssl` 站点用
   `xm reality sync` 接入；所有网站域名都可作为 SNI。`xm reality detach` 恢复网站直接监听 443，
-  只还原迁移过的 `listen` 行，后来加的网站和修改都保留。`xm mux setup` 另提供 SNI 分流方式。
+  只还原迁移过的 `listen` 行，后来加的网站和修改都保留。`xm mux setup` 另提供 SNI 分流方式（给自带证书的 TLS 节点用；Caddy 机器上只在 Caddy 已带 L4 模块时可用，不会替换 Caddy）。
 - **与本机已有网站共用 443（Caddy / Nginx）**：`xm reality attach 伪装域名 [--node ID] [--redirect https://主站]`，
   先用 `xm reality scan` 看本机每个网站是否套了 Cloudflare。网站继续由原来的 Caddy 或 Nginx 占用 443，不另装任何网站程序；
   同一台机器上套不套 Cloudflare 的网站可以混用。nftables 把来自 Cloudflare 以外地址的 443 重定向到 Reality 节点
