@@ -250,8 +250,11 @@ reality_origin_cert_file() {
 # A valid certificate for DOMAIN answered on 127.0.0.1:PORT.
 reality_origin_tls_ready() {
   local domain=$1 port=$2 tries=${3:-90} attempt code
+  local -a extra=()
+  # The fallback listener expects the PROXY header Xray sends (Nginx requires it).
+  [[ ${4:-} != proxy ]] || extra=(--haproxy-protocol)
   for ((attempt=0; attempt<tries; attempt++)); do
-    code=$(curl --disable --noproxy '*' --resolve "$domain:$port:127.0.0.1" --tlsv1.3 \
+    code=$(curl --disable --noproxy '*' "${extra[@]}" --resolve "$domain:$port:127.0.0.1" --tlsv1.3 \
       -sS -o /dev/null -w '%{http_code}' --connect-timeout 2 --max-time 4 "https://$domain:$port/" 2>/dev/null || true)
     [[ "$code" =~ ^[1-5][0-9][0-9]$ ]] && return 0
     sleep 2
@@ -294,6 +297,7 @@ reality_origin_web_server() {
 }
 
 reality_origin_caddy_binary() { command -v caddy 2>/dev/null; }
+reality_origin_fallback_proxy() { (( SBM_REALITY_ORIGIN_XVER == 0 )) || echo proxy; }
 reality_origin_server() { jq -r '.reality_origin.server // "caddy"' "${1:-$SBM_STATE}"; }
 reality_origin_binary() { command -v "$1" 2>/dev/null || { log_error "找不到 $1 命令。"; return 1; }; }
 
@@ -574,7 +578,7 @@ _reality_origin_setup() (
   fi
   service_enable "$SBM_REALITY_ORIGIN_REDIRECT_SERVICE" && service_start "$SBM_REALITY_ORIGIN_REDIRECT_SERVICE" || return 1
   [[ "$camouflage" != new || "$server" != caddy ]] || log_info "等待 $domain 的证书（由本机 Caddy 申请）…"
-  reality_origin_tls_ready "$domain" "$fallback" 90 || {
+  reality_origin_tls_ready "$domain" "$fallback" 90 "$(reality_origin_fallback_proxy)" || {
     log_error "伪装域名 $domain 在回落入口上没有有效证书。检查：域名是否灰云并解析到本机、云厂商安全组是否放行 80/443。"; return 1;
   }
   # Unauthenticated TLS through the node must reach the same site.
@@ -720,7 +724,7 @@ reality_origin_problems() {
   if reality_origin_attach_mode; then
     fallback=$(jq -r '.reality_origin.handshake_port' "$SBM_STATE"); server=$(reality_origin_server)
     if ! service_active "$server.service"; then printf 'error\treality_origin_web\t%s 没有运行，网站和 Reality 伪装都不可用。\n' "$server"
-    elif ! reality_origin_tls_ready "$domain" "$fallback" 2; then
+    elif ! reality_origin_tls_ready "$domain" "$fallback" 2 "$(reality_origin_fallback_proxy)"; then
       printf 'error\treality_origin_cert\t伪装域名 %s 在 %s 回落入口（127.0.0.1:%s）上没有有效证书。\n' "$domain" "$server" "$fallback"
     fi
     missing=$(jq -r --argjson direct "$(jq -c '.reality_origin.direct' "$SBM_STATE")" --arg d "$domain" \

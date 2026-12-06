@@ -4,6 +4,10 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.60
+
+- 修复 Nginx 方式接入时证书检查总失败并回滚：Nginx 回落入口要求 PROXY 头，`reality attach` 与健康检查现在带上它（curl `--haproxy-protocol`）。
+
 ## 0.1.0-alpha.59
 
 - `xm reality attach` 支持 Nginx 网站：在 nginx.conf 的 http 块里加一行带标记的 include，回落入口 `127.0.0.1:端口`
