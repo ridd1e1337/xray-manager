@@ -1532,14 +1532,15 @@ ui_reality_pick_site() {
 ui_reality_menu() {
   local choice domain server_choice server target
   if reality_origin_enabled; then reality_origin_status; else reality_site_status; fi
-  printf '\n1. 一键建站与基础防护\n2. 接入网站与 Reality\n3. 恢复网站直接使用 443\n4. 再添加一个网站（OpenList 或反代本机端口）\n5. 接入手动添加的 Nginx 网站\n6. 移除添加的网站\n7. 网站都套了 Cloudflare：按来源分流（网站不动）\n0. 返回\n'
+  printf '\n1. 一键建站与基础防护\n2. 接入网站与 Reality\n3. 恢复网站直接使用 443\n4. 再添加一个网站（OpenList 或反代本机端口）\n5. 接入手动添加的 Nginx 网站\n6. 移除添加的网站\n7. 与本机已有 Caddy 网站共用 443（网站不动）\n0. 返回\n'
   ui_menu_choice choice '选择 Reality 操作' 7
   case "$choice" in
     7)
-      prompt_value domain '伪装域名（新子域名，灰云指向本机）' '' || return 1
-      prompt_value target '探测时跳转到的网址（可留空）' '' || true
+      reality_origin_scan_cli || return 1
+      prompt_value domain '伪装域名（直连本机的网站，或新的灰云子域名）' '' || return 1
+      prompt_value target '新子域名被探测时跳转到的网址（可留空）' '' || true
       reality_origin_setup "$domain" '' "$target";;
-    3) if reality_origin_enabled; then confirm '移除 443 重定向和伪装站，并停用对应 Reality 节点？' N && reality_origin_detach; return; fi
+    3) if reality_origin_enabled; then confirm '移除 443 重定向和 Caddy 回落入口，并停用对应 Reality 节点？' N && reality_origin_detach; return; fi
       confirm '恢复网站直接使用 443，并停用对应 Reality 节点？' N && reality_site_detach;;
     1|2)
       ui_reality_pick_site server domain "$(reality_site_local_sites)" || return 1

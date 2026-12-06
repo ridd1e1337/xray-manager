@@ -11,7 +11,7 @@ Simplified example:
 ```json
 {
   "schema_version": 2,
-  "manager_version": "0.1.0-alpha.57",
+  "manager_version": "0.1.0-alpha.58",
   "settings": {
     "log_level": "warn",
     "default_server_address": "",
@@ -136,17 +136,22 @@ real HTTPS site (`node_id`, `domain`, `server`, `binary`, `config`, `backend_por
 `journal`). Overrides are refused for that node; detach restores the site and
 disables the node while keeping credentials.
 
-`reality_origin` is the alternative for hosts whose websites all sit behind Cloudflare
-(`node_id`, `domain`, `handshake_port`, `http_port`, `interfaces`, `redirect`, `ufw`).
+`reality_origin` shares TCP/443 with websites the host already serves (`node_id`, `domain`,
+`handshake_port`, `interfaces`, `redirect`, `ufw`; mode `attach` adds `server` "caddy", `config`
+(the Caddyfile), `camouflage` "new"|"site" and `direct`, the site names attached to the fallback).
 The websites keep TCP/443; nftables table `xm_reality_origin` redirects TCP/443 arriving on
-`interfaces` from non-Cloudflare addresses to the node's port and drops direct connections
-to it. The node keeps its own `port`, has `public_port` 443 and handshakes with the loopback
-Caddy (`xm-reality-caddy`, `etc/reality-origin/Caddyfile`, data under
-`var/reality-origin/caddy`) on `handshake_port`. The table is rendered from the cached
-`var/reality-origin/ranges/ipv{4,6}.txt` into `etc/reality-origin/redirect.nft`, which
-`xm-reality-redirect` loads with `nft -f` at boot; maintenance refreshes the ranges daily.
-`ufw:true` means UFW was active and must allow the node port. It excludes `reality_site`
-and `nginx_stream`.
+`interfaces` from non-Cloudflare addresses to the node's port and drops direct connections to it
+and to `handshake_port`. The node keeps its own `port`, has `public_port` 443, `reality_xver` 2 and
+handshakes with the host's Caddy on `handshake_port`: a loopback-only listener with PROXY protocol
+added to the Caddyfile between `# xray-manager reality-origin begin/end` markers, plus
+`xm-reality/sites.caddy` next to the Caddyfile (camouflage site and placeholder-certificate blocks)
+and `:handshake_port` addresses appended to the `direct` site blocks. The edits are journaled in
+`var/reality-origin/journal` (`edits.json`, backups); `scan.json` is the last site scan. The table
+is rendered from the cached `var/reality-origin/ranges/ipv{4,6}.txt` into
+`etc/reality-origin/redirect.nft`, which `xm-reality-redirect` loads with `nft -f` at boot;
+maintenance refreshes ranges and scan daily. `ufw:true` means UFW was active and must allow the
+node port. Without `mode` (alpha.57) a separate loopback Caddy `xm-reality-caddy` with `http_port`
+served the camouflage domain; it can still be detached. It excludes `reality_site` and `nginx_stream`.
 
 ## Other components
 

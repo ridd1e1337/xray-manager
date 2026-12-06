@@ -227,7 +227,8 @@ xray_inbound_for_node() {
     # Other local websites behind the same REALITY target are valid SNIs too.
     rendered=$(jq --arg target "$target" --arg server_name "$domain" --argjson extra "$(jq -c '.reality_server_names // []' <<<"$node")" \
       --arg private "$(jq -r '.reality_private_key' <<<"$secret")" --arg short_id "$(jq -r '.reality_short_id' <<<"$secret")" \
-      '.streamSettings += {security:"reality",realitySettings:{show:false,target:$target,xver:0,serverNames:([$server_name]+($extra-[$server_name])),privateKey:$private,shortIds:[$short_id]}}' <<<"$rendered") || return 1
+      --argjson xver "$(jq -c '.reality_xver // 0' <<<"$node")" \
+      '.streamSettings += {security:"reality",realitySettings:{show:false,target:$target,xver:$xver,serverNames:([$server_name]+($extra-[$server_name])),privateKey:$private,shortIds:[$short_id]}}' <<<"$rendered") || return 1
   elif [[ "$security" == tls ]]; then
     rendered=$(jq --arg cert "$SBM_CERTS/$domain/fullchain.pem" --arg key "$SBM_CERTS/$domain/key.pem" \
       '.streamSettings += {security:"tls",tlsSettings:{certificates:[{certificateFile:$cert,keyFile:$key}]}}' <<<"$rendered") || return 1

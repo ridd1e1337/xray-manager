@@ -220,7 +220,7 @@ _reality_site_setup() (
     log_error '已有 Reality 网站入口；请先查看 xm reality status 或使用 xm reality detach。'; return 1
   fi
   if nginx_stream_state_enabled "$SBM_STATE"; then log_error '请先解除已有 TCP/SNI 分流，再接入 Reality 网站。'; return 1; fi
-  if reality_origin_enabled; then log_error '已启用 Reality（网站在 Cloudflare 后），请先 xm reality detach。'; return 1; fi
+  if reality_origin_enabled; then log_error '已启用 Reality 与本机网站共用 443，请先 xm reality detach。'; return 1; fi
   [[ ! -e "$SBM_REALITY_SITE_DIR/current" ]] || { log_error '存在未完成的 Reality 网站恢复记录，请先处理该记录。'; return 1; }
   dependency_require_feature probe || return 1
   id=$(reality_site_choose_node "$requested" "$domain") || return 1
@@ -511,6 +511,19 @@ reality_site_cli() {
     detach) (($# == 0)) || usage_die '用法：xm reality detach'
       if reality_origin_enabled; then reality_origin_detach; else reality_site_detach; fi;;
     sync) (($# == 0)) || usage_die '用法：xm reality sync'; reality_site_sync;;
+    scan) (($# == 0)) || usage_die '用法：xm reality scan'; reality_origin_scan_cli;;
+    resync) (($# == 0)) || usage_die '用法：xm reality resync'; reality_origin_resync;;
+    attach)
+      (($# >= 1)) || usage_die '用法：xm reality attach DOMAIN [--node ID] [--redirect URL]'
+      domain=$1; shift
+      while (($#)); do
+        case "$1" in
+          --node) id=${2:?缺少节点ID}; shift 2;;
+          --redirect) redirect=${2:?缺少跳转网址}; shift 2;;
+          *) usage_die "未知参数：$1";;
+        esac
+      done
+      reality_origin_setup "$domain" "$id" "$redirect";;
     sites) (($# == 0)) || usage_die '用法：xm reality sites'; reality_site_local_sites | awk -F'\t' '{printf "%s  %s\n", $1, $2}';;
     site)
       case "${1:-}" in
@@ -522,7 +535,7 @@ reality_site_cli() {
         *) usage_die '用法：xm reality site add DOMAIN [--proxy 本机端口]|remove DOMAIN';;
       esac;;
     setup)
-      (($# >= 1)) || usage_die '用法：xm reality setup DOMAIN [nginx|caddy] [--node ID] [--init-vps] | DOMAIN --cloudflare-origin [--node ID] [--redirect URL]'
+      (($# >= 1)) || usage_die '用法：xm reality setup DOMAIN [nginx|caddy] [--node ID] [--init-vps]（本机已有网站时用 xm reality attach）'
       domain=$1; shift
       if [[ ${1:-} == nginx || ${1:-} == caddy ]]; then server=$1; shift; fi
       while (($#)); do
@@ -538,9 +551,9 @@ reality_site_cli() {
         [[ "$security" != true ]] || usage_die '--cloudflare-origin 不能与 --init-vps 同用。'
         reality_origin_setup "$domain" "$id" "$redirect"
       else
-        [[ -z "$redirect" ]] || usage_die '--redirect 只用于 --cloudflare-origin。'
+        [[ -z "$redirect" ]] || usage_die '--redirect 只用于 xm reality attach。'
         reality_site_setup "$domain" "$server" "$id" "$security"
       fi;;
-    *) usage_die '用法：xm reality status|sites|setup DOMAIN [nginx|caddy] [--node ID] [--init-vps]|setup DOMAIN --cloudflare-origin [--node ID] [--redirect URL]|sync|site add DOMAIN [--proxy 端口]|site remove DOMAIN|detach';;
+    *) usage_die '用法：xm reality status|sites|setup DOMAIN [nginx|caddy] [--node ID] [--init-vps]|attach DOMAIN [--node ID] [--redirect URL]|scan|resync|sync|site add DOMAIN [--proxy 端口]|site remove DOMAIN|detach';;
   esac
 }

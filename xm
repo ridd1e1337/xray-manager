@@ -199,8 +199,9 @@ sb_help_full() {
   xm xray geo status|update|remove  geoip/geosite 数据（约 28 MiB，按需下载），启用 geosite:/geoip: 规则
   xm openlist status|install|update|setup DOMAIN [caddy|nginx]|detach DOMAIN
   xm reality status|setup DOMAIN [nginx|caddy] [--node ID] [--init-vps]|detach
-  xm reality setup DOMAIN --cloudflare-origin [--node ID] [--redirect URL]
-                                   网站都套 Cloudflare 时：非 Cloudflare 来源的 443 进 Reality
+  xm reality attach DOMAIN [--node ID] [--redirect URL]
+                                   与本机 Caddy 网站共用 443（套不套 Cloudflare 都行，网站照常）
+  xm reality scan|resync           查看本机网站是否套 Cloudflare | 接入之后新加的网站
   xm vps reality DOMAIN [nginx|caddy] [--node ID]  一键部署 OpenList、Reality 与基础防护
   xm update [--check]             更新管理脚本与受管 Caddy
   xm update auto enable|disable|status [--json]|run  每日更新脚本与受管 Caddy
