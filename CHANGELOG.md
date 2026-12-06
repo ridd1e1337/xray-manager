@@ -4,6 +4,10 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.63
+
+- 面板「查看本机网站」（`reality scan`）点了没反应：它缺少 `show`，被当成静默开关执行，扫描结果不显示。现在在弹窗里显示结果。
+
 ## 0.1.0-alpha.62
 
 - `xm reality status --json` 改为看 443 上是否有 Caddy/Nginx 来决定是否提供「一键建站」（只读 `ss` 和状态，更快）；0.1.0-alpha.61 的 sb 缺少本机网站检测函数，会在已有网站的机器上误报可以一键建站。
