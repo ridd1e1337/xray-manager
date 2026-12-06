@@ -529,7 +529,7 @@ reality_site_cli() {
     detach) (($# == 0)) || usage_die '用法：xm reality detach'
       if reality_origin_enabled; then reality_origin_detach; else reality_site_detach; fi;;
     sync) (($# == 0)) || usage_die '用法：xm reality sync'; reality_site_sync;;
-    scan) (($# == 0)) || usage_die '用法：xm reality scan'; reality_origin_scan_cli;;
+    scan) (($# == 0)) || [[ $# == 1 && $1 == --json ]] || usage_die '用法：xm reality scan [--json]'; reality_origin_scan_cli "$@";;
     resync) (($# == 0)) || usage_die '用法：xm reality resync'; reality_origin_resync;;
     attach)
       (($# >= 1)) || usage_die '用法：xm reality attach DOMAIN [--node ID] [--redirect URL]'
