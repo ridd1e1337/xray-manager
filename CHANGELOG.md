@@ -4,6 +4,14 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.59
+
+- `xm reality attach` 支持 Nginx 网站：在 nginx.conf 的 http 块里加一行带标记的 include，回落入口 `127.0.0.1:端口`
+  上只有直连本机的网站和伪装域名完成握手（PROXY 协议，网站拿到访客真实 IP），其他名字由 `ssl_reject_handshake` 拒绝，
+  不出示任何证书。`nginx -t` 通过后才 reload，失败整体回滚，`xm reality detach` 原样撤掉。新子域名做伪装时证书由
+  `xm cert`（Cloudflare DNS）签发，续期后自动 reload Nginx。需要 Nginx 1.19.4 以上。`scan`/`resync` 同样支持 Nginx。
+- Caddy 方式的伪装子域名证书不再只允许 TLS-ALPN 验证，80 端口的 HTTP 验证也可用，签发更稳。
+
 ## 0.1.0-alpha.58
 
 - Reality 与网站共用 443 改为直接用本机已有的 Caddy，不再另起一个伪装站 Caddy，也不再安装 Caddy：
