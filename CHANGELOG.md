@@ -4,6 +4,11 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.66
+
+- 与内核无关的 33 个模块（BBR / TCP 调优、防火墙、Caddy、隧道、通知、网站共用 443、流量统计、健康检查等）改为与 sb-manager 共用同一份源码：这些文件由 sbmanager 仓库的 `./sync-shared.sh` 生成（文件第二行有标记），不要在本仓库直接修改。使用上没有变化。
+- 为此新增内部变量 `SBM_CORE_LABEL` / `SBM_CORE_BIN` / `SBM_CORE_LOG` / `SBM_CORE_ERROR_LOG`。TCP 调优写配置时的临时文件名前缀由 `.sb-tcp` 改为 `.xm-tcp`。
+
 ## 0.1.0-alpha.65
 
 - Reality 节点的握手目标在外部（不是本机回落入口）时，生成的 Xray 配置自动带回落限速：未认证的连接前 512 KB 不限，之后上下行各 32 KB/s（`limitFallbackUpload` / `limitFallbackDownload`），防止别人借这台服务器做中转刷流量。打开网页和探测不受影响；「偷自己」节点的回落只到本机网站，不限速。节点扩展里手动设置的数值优先。

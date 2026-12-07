@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Shared with xraymanager: edit this file in the sbmanager repository only, then run ./sync-shared.sh.
 # shellcheck shell=bash
 
 # BDP-based TCP autotuning, independent of BBR and UDP socket limits.
@@ -146,7 +147,7 @@ tcp_tuning_restore_snapshot() {
   done < <(jq -r 'to_entries[]|[.key,.value]|@tsv' <<<"$values")
   tcp_tuning_verify "$values" || rc=1
   if [[ $(jq -r '.config_existed' "$dir/values.json") == true ]]; then
-    tmp=$(mktemp "$(dirname "$SBM_TCP_SYSCTL_CONFIG")/.sb-tcp-restore.XXXXXX") || return 1
+    tmp=$(mktemp "$(dirname "$SBM_TCP_SYSCTL_CONFIG")/.xm-tcp-restore.XXXXXX") || return 1
     if ! cp -p "$dir/config.conf" "$tmp" || ! mv -f "$tmp" "$SBM_TCP_SYSCTL_CONFIG"; then rm -f "$tmp"; return 1; fi
   else
     rm -f "$SBM_TCP_SYSCTL_CONFIG" || return 1
@@ -182,7 +183,7 @@ _tcp_tuning_enable() {
   if [[ ! -d "$SBM_TCP_BACKUP_DIR/original" ]]; then
     cp -a "$SBM_TCP_BACKUP_DIR/pending" "$SBM_TCP_BACKUP_DIR/original" || { tcp_tuning_recover; return 1; }
   fi
-  tmp=$(mktemp "$(dirname "$SBM_TCP_SYSCTL_CONFIG")/.sb-tcp.XXXXXX") || { tcp_tuning_recover; return 1; }
+  tmp=$(mktemp "$(dirname "$SBM_TCP_SYSCTL_CONFIG")/.xm-tcp.XXXXXX") || { tcp_tuning_recover; return 1; }
   if ! { printf '%s\n' "$SBM_TCP_MARKER" && jq -r 'to_entries[]|"\(.key)=\(.value)"' <<<"$proposed"; } >"$tmp" ||
     ! chmod 0644 "$tmp" || ! mv -f "$tmp" "$SBM_TCP_SYSCTL_CONFIG" ||
     ! "$SBM_TCP_SYSCTL_CMD" -p "$SBM_TCP_SYSCTL_CONFIG" >"$SBM_RUN/tcp-sysctl.log" 2>&1 ||

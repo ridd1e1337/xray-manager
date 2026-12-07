@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Shared with xraymanager: edit this file in the sbmanager repository only, then run ./sync-shared.sh.
 # shellcheck shell=bash
 
 # Service-manager abstraction.  Logical service names keep their systemd
@@ -64,7 +65,6 @@ require_init_system() {
   export SBM_INIT_SYSTEM_RESOLVED
 }
 
-# Backward-compatible name retained for third-party callers.
 
 service_native_name() {
   local name=$1
@@ -93,7 +93,6 @@ service_manager_present() {
   esac
 }
 
-# Legacy helper retained for modules/tests which still call it.
 
 service_exists() {
   local unit=$1 native path
@@ -240,7 +239,7 @@ service_log_files() {
   native=$(service_native_name "$unit")
   case "$native" in
     xm-openlist) printf '%s\n%s\n' "$SBM_OPENLIST_LOG" "$SBM_OPENLIST_ERROR_LOG" ;;
-    xm-xray) printf '%s\n%s\n' "$SBM_XRAY_LOG" "$SBM_XRAY_ERROR_LOG" ;;
+    "${SBM_SERVICE%.service}") printf '%s\n%s\n' "$SBM_CORE_LOG" "$SBM_CORE_ERROR_LOG" ;;
     xm-cloudflared) printf '%s\n%s\n' "$SBM_TUNNEL_LOG" "$SBM_TUNNEL_ERROR_LOG" ;;
     xm-nginx-stream) printf '%s\n%s\n' "$SBM_NGINX_STREAM_LOG" "$SBM_NGINX_STREAM_ERROR_LOG" ;;
   esac
@@ -274,7 +273,7 @@ service_failure_report() {
   service_logs "$unit" 80 0 >&2 || true
   command_exists namei && {
     printf '%s\n' '---- 可执行文件路径权限 ----' >&2
-    namei -l "$SBM_XRAY_BIN" >&2 || true
+    namei -l "$SBM_CORE_BIN" >&2 || true
     printf '%s\n' '---- 配置文件路径权限 ----' >&2
     namei -l "$SBM_CONFIG" >&2 || true
   }

@@ -1,3 +1,4 @@
+# Shared with xraymanager: edit this file in the sbmanager repository only, then run ./sync-shared.sh.
 # Convert one sing-box client outbound into a mihomo proxy entry.
 # Input: sing-box outbound object. $name: display name.
 # Fields mihomo cannot express are rejected with {sb_reason}; nothing is
@@ -41,6 +42,9 @@ elif .type=="shadowsocks" then
 elif .type=="hysteria2" then
   base + {type:"hysteria2",password:.password,up:(.up_mbps // null),down:(.down_mbps // null),
     obfs:(.obfs.type // null),"obfs-password":(.obfs.password // null)} + tls_opts
+elif .type=="hysteria" then
+  base + {type:"hysteria","auth-str":.auth_str,up:(.up_mbps|tostring),down:(.down_mbps|tostring),protocol:"udp",
+    obfs:(.obfs // null)} + tls_opts
 elif .type=="tuic" then
   base + {type:"tuic",uuid:.uuid,password:.password,"congestion-controller":(.congestion_control // null),
     "udp-relay-mode":(.udp_relay_mode // null)} + tls_opts

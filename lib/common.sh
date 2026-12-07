@@ -6,7 +6,7 @@ SBM_LIB="${SBM_LIB:-${SBM_PREFIX}/lib/xray-manager}"
 SBM_BIN_DIR="${SBM_BIN_DIR:-${SBM_PREFIX}/bin}"
 if [[ -z ${SBM_VERSION:-} ]]; then
   if [[ -r "$SBM_LIB/VERSION" ]]; then SBM_VERSION=$(tr -d '[:space:]' <"$SBM_LIB/VERSION" 2>/dev/null || true); fi
-  SBM_VERSION=${SBM_VERSION:-0.1.0-alpha.65}
+  SBM_VERSION=${SBM_VERSION:-0.1.0-alpha.66}
 fi
 SBM_ETC="${SBM_ETC:-/etc/xray-manager}"
 SBM_VAR="${SBM_VAR:-/var/lib/xray-manager}"
@@ -37,6 +37,12 @@ SBM_XRAY_SERVICE="$SBM_SERVICE"
 SBM_XRAY_CONFIG="$SBM_CONFIG"
 SBM_XRAY_LOG="${SBM_XRAY_LOG:-$SBM_LOG_DIR/xray.log}"
 SBM_XRAY_ERROR_LOG="${SBM_XRAY_ERROR_LOG:-$SBM_LOG_DIR/xray.err.log}"
+# What the modules shared with sb-manager (shared-files.txt there) call the
+# proxy core this manager runs, so that they need no product-specific lines.
+SBM_CORE_LABEL=Xray
+SBM_CORE_BIN="$SBM_XRAY_BIN"
+SBM_CORE_LOG="$SBM_XRAY_LOG"
+SBM_CORE_ERROR_LOG="$SBM_XRAY_ERROR_LOG"
 SBM_OPENLIST_BIN="${SBM_OPENLIST_BIN:-${SBM_BIN_DIR}/openlist}"
 SBM_OPENLIST_SERVICE="${SBM_OPENLIST_SERVICE:-xm-openlist.service}"
 SBM_OPENLIST_DATA="${SBM_OPENLIST_DATA:-/var/lib/xm-openlist}"
