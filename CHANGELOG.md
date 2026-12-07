@@ -4,6 +4,12 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.67
+
+- 继续与 sb-manager 合并源码：另有 20 个模块（证书、状态、节点、导出、订阅、Sub-Store、OpenList、Reality 回源、管理脚本更新、卸载、维护、菜单等）里与内核无关的函数改为共用，这些文件由 sbmanager 仓库的 `./sync-shared.sh` 生成；随内核而异的函数移到同名的 `lib/*_engine.sh`，由对应模块自动加载，仍在本仓库维护。命令、参数和输出不变。
+- 面板功能页定义里两边相同的 14 个区块和节点操作移到 `schemas/panel-shared.json`（同样由 sbmanager 生成），`xm panel schema` 输出时拼回，输出内容不变。
+- 新增内部变量 `SBM_PRODUCT_TITLE` / `SBM_SUBSTORE_DEFAULT_PORT` / `SBM_MANAGER_UPDATE_UNIT`，`SBM_REALITY_ORIGIN_XVER` 的默认值移到 `lib/common_engine.sh`。清理任务顺带删除名为 `sing-box.*` 的过期临时目录（本产品不会产生）。
+
 ## 0.1.0-alpha.66
 
 - 与内核无关的 33 个模块（BBR / TCP 调优、防火墙、Caddy、隧道、通知、网站共用 443、流量统计、健康检查等）改为与 sb-manager 共用同一份源码：这些文件由 sbmanager 仓库的 `./sync-shared.sh` 生成（文件第二行有标记），不要在本仓库直接修改。使用上没有变化。

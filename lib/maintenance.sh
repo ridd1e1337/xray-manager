@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Shared with xraymanager: edit this file in the sbmanager repository only, then run ./sync-shared.sh.
 # shellcheck shell=bash
 
 SBM_MAINTENANCE_DIR="${SBM_MAINTENANCE_DIR:-$SBM_VAR/maintenance}"
@@ -35,9 +36,9 @@ EOF_JOURNAL
     chmod 0644 "$temporary" && mv -f "$temporary" "$SBM_JOURNAL_CONFIG" || return 1
     systemctl try-restart systemd-journald@xray-manager.service >/dev/null 2>&1 || true
   else rm -f "$temporary"; fi
-  for unit in "$SBM_SERVICE" "$SBM_XRAY_SERVICE" "$SBM_OPENLIST_SERVICE" "$SBM_TUNNEL_SERVICE" "$SBM_NGINX_STREAM_SERVICE" \
+  for unit in "$SBM_SERVICE" "$SBM_OPENLIST_SERVICE" "$SBM_TUNNEL_SERVICE" "$SBM_NGINX_STREAM_SERVICE" \
     "$SBM_SUBSCRIPTION_SERVICE" "${SBM_SUBSTORE_SERVICE:-xm-substore.service}" "$SBM_TRAFFIC_SERVICE" \
-    "$SBM_HEALTH_SERVICE" xm-core-update.service xm-manager-update.service xm-acme-renew.service \
+    "$SBM_HEALTH_SERVICE" xm-core-update.service "$SBM_MANAGER_UPDATE_UNIT.service" xm-acme-renew.service \
     xm-quick-tunnel-refresh.service xm-traffic-sync.service xm-maintenance.service; do
     file="$SBM_SYSTEMD_DIR/$unit"
     [[ -f "$file" && ! -L "$file" ]] || continue
@@ -85,13 +86,13 @@ _maintenance_run() {
   if maintenance_safe_cache_root; then
     while IFS= read -r -d '' path; do
       name=${path##*/}
-      case "$name" in caddy-build.*|caddy-download.*|xray.*|openlist.*|acme.*|cloudflared.*|backup.*|restore.*) rm -rf -- "$path" || return 1;; esac
+      case "$name" in caddy-build.*|caddy-download.*|sing-box.*|xray.*|openlist.*|acme.*|cloudflared.*|backup.*|restore.*) rm -rf -- "$path" || return 1;; esac
     done < <(find "$SBM_CACHE" -mindepth 1 -maxdepth 1 -mmin +1380 -print0)
   fi
   if [[ -d "$SBM_DOWNLOAD_TMP" && ! -L "$SBM_DOWNLOAD_TMP" ]]; then
     while IFS= read -r -d '' path; do
       rm -rf -- "$path" || return 1
-    done < <(find "$SBM_DOWNLOAD_TMP" -mindepth 1 -maxdepth 1 -type d \( -name 'xray-manager-openlist.*' \) -mmin +1380 -print0)
+    done < <(find "$SBM_DOWNLOAD_TMP" -mindepth 1 -maxdepth 1 -type d \( -name 'xray-manager-openlist.*' -o -name 'xray-manager-sing-box.*' \) -mmin +1380 -print0)
   fi
   # Only operation-created recovery directories have this marker. User-made
   # .tar.gz/.age backups are never selected by automatic maintenance.
@@ -191,6 +192,7 @@ maintenance_run() (
   flock -n 7 || { log_info '脚本更新正在运行，本轮清理跳过。'; return 0; }
   exec 8>"$SBM_RUN/setup.lock"
   flock -n 8 || { log_info '安装正在运行，本轮清理跳过。'; return 0; }
+  if declare -F render_cache_prune >/dev/null 2>&1; then render_cache_prune; fi
   if declare -F vless_cache_prune >/dev/null 2>&1; then vless_cache_prune; fi
   with_lock _maintenance_run || return $?
   if declare -F public_ip_auto_check >/dev/null 2>&1; then public_ip_auto_check || true; fi

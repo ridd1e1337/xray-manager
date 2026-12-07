@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Shared with xraymanager: edit this file in the sbmanager repository only, then run ./sync-shared.sh.
 # shellcheck shell=bash
 
 remove_manager_owned_link() {
@@ -98,8 +99,6 @@ uninstall_manager() {
     service_stop "$SBM_TUNNEL_SERVICE" || true
     service_disable "$SBM_SERVICE" || true
     service_stop "$SBM_SERVICE" || true
-    service_disable "$SBM_XRAY_SERVICE" || true
-    service_stop "$SBM_XRAY_SERVICE" || true
     service_disable "$SBM_OPENLIST_SERVICE" || true
     service_stop "$SBM_OPENLIST_SERVICE" || true
     service_disable "$SBM_NGINX_STREAM_SERVICE" || true
@@ -111,9 +110,9 @@ uninstall_manager() {
     service_disable "$SBM_TRAFFIC_SERVICE" || true
     service_stop "$SBM_TRAFFIC_SERVICE" || true
     if [[ "$backend" == systemd ]]; then
-      systemctl disable --now xm-manager-update.timer xm-core-update.timer xm-acme-renew.timer xm-quick-tunnel-refresh.timer xm-traffic-sync.timer xm-health-check.timer >/dev/null 2>&1 || true
+      systemctl disable --now "$SBM_MANAGER_UPDATE_UNIT.timer" xm-core-update.timer xm-acme-renew.timer xm-quick-tunnel-refresh.timer xm-traffic-sync.timer xm-health-check.timer >/dev/null 2>&1 || true
       systemctl disable --now xm-maintenance.timer >/dev/null 2>&1 || true
-      systemctl reset-failed "$SBM_SERVICE" "$SBM_XRAY_SERVICE" "$SBM_OPENLIST_SERVICE" "$SBM_TUNNEL_SERVICE" "$SBM_NGINX_STREAM_SERVICE" "$SBM_TRAFFIC_SERVICE" >/dev/null 2>&1 || true
+      systemctl reset-failed "$SBM_SERVICE" "$SBM_OPENLIST_SERVICE" "$SBM_TUNNEL_SERVICE" "$SBM_NGINX_STREAM_SERVICE" "$SBM_TRAFFIC_SERVICE" >/dev/null 2>&1 || true
     fi
   fi
 
@@ -121,14 +120,13 @@ uninstall_manager() {
   # leave stale services behind.
   rm -f \
     "$SBM_SYSTEMD_DIR/$SBM_SERVICE" \
-    "$SBM_SYSTEMD_DIR/$SBM_XRAY_SERVICE" \
     "$SBM_SYSTEMD_DIR/$SBM_OPENLIST_SERVICE" \
     "$SBM_SYSTEMD_DIR/$SBM_TUNNEL_SERVICE" \
     "$SBM_SYSTEMD_DIR/$SBM_NGINX_STREAM_SERVICE" \
     "$SBM_SYSTEMD_DIR/xm-core-update.service" \
     "$SBM_SYSTEMD_DIR/xm-core-update.timer" \
-    "$SBM_SYSTEMD_DIR/xm-manager-update.service" \
-    "$SBM_SYSTEMD_DIR/xm-manager-update.timer" \
+    "$SBM_SYSTEMD_DIR/$SBM_MANAGER_UPDATE_UNIT.service" \
+    "$SBM_SYSTEMD_DIR/$SBM_MANAGER_UPDATE_UNIT.timer" \
     "$SBM_SYSTEMD_DIR/xm-acme-renew.service" \
     "$SBM_SYSTEMD_DIR/xm-acme-renew.timer" \
     "$SBM_SYSTEMD_DIR/xm-quick-tunnel-refresh.service" \
@@ -142,7 +140,7 @@ uninstall_manager() {
     "$SBM_SYSTEMD_DIR/xm-health-check.timer" \
     "$SBM_SYSTEMD_DIR/xm-maintenance.service" \
     "$SBM_SYSTEMD_DIR/xm-maintenance.timer" \
-    "$SBM_OPENRC_DIR/xm-xray" \
+    "$SBM_OPENRC_DIR/${SBM_SERVICE%.service}" \
     "$SBM_OPENRC_DIR/xm-openlist" \
     "$SBM_OPENRC_DIR/xm-cloudflared" \
     "$SBM_OPENRC_DIR/$(service_native_name "$SBM_NGINX_STREAM_SERVICE")" \
@@ -154,13 +152,13 @@ uninstall_manager() {
     "$SBM_PERIODIC_DIR/15min/xm-quick-tunnel-refresh" \
     "$SBM_PERIODIC_DIR/15min/xm-traffic-sync" \
     "$SBM_PERIODIC_DIR/15min/xm-health-check" \
-    "$SBM_PERIODIC_DIR/15min/xm-manager-update" \
+    "$SBM_PERIODIC_DIR/15min/$SBM_MANAGER_UPDATE_UNIT" \
     "$SBM_PERIODIC_DIR/15min/xm-maintenance" \
     "$SBM_JOURNAL_CONFIG" \
     "$SBM_LOGROTATE_FILE"
   service_reload_manager || true
 
-  remove_manager_owned_link "$SBM_XRAY_BIN"
+  remove_manager_owned_link "$SBM_CORE_BIN"
   remove_manager_owned_link "$SBM_OPENLIST_BIN"
   remove_manager_owned_link "$SBM_CLOUDFLARED_BIN"
   remove_manager_owned_link "$SBM_BIN_DIR/xm"
