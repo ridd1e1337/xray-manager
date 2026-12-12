@@ -4,6 +4,10 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.68
+
+- systemd 维护任务首次触发时间从开机后 5 分钟提前到 30 秒，等待网络就绪后检查公网 IPv4，后续仍每 15 分钟运行。OpenRC 调度不变。
+
 ## 0.1.0-alpha.67
 
 - 继续与 sb-manager 合并源码：另有 20 个模块（证书、状态、节点、导出、订阅、Sub-Store、OpenList、Reality 回源、管理脚本更新、卸载、维护、菜单等）里与内核无关的函数改为共用，这些文件由 sbmanager 仓库的 `./sync-shared.sh` 生成；随内核而异的函数移到同名的 `lib/*_engine.sh`，由对应模块自动加载，仍在本仓库维护。命令、参数和输出不变。
