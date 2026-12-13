@@ -1,5 +1,7 @@
 # State schema v2
 
+节点字段 `substore_sync` 取 `on` 或 `off`，缺省为 `on`。仅控制该节点所有用户向中心 Sub-Store 的推送。
+
 `/etc/xray-manager/state.json` holds topology and non-secret settings. Credentials
 live in protected files under `secrets/`. `generated/config.json` is derived and is
 never parsed back into state. States copied from sb-manager are normalized on load:
@@ -11,7 +13,7 @@ Simplified example:
 ```json
 {
   "schema_version": 2,
-  "manager_version": "0.1.0-alpha.68",
+  "manager_version": "0.1.0-alpha.69",
   "settings": {
     "log_level": "warn",
     "default_server_address": "",

@@ -47,7 +47,9 @@ node_list_json() {
     [.nodes[]
     | select($tag=="" or (.metadata.tags | index($tag)) != null)
     | select($region=="" or .metadata.region==$region)
-    | if .enabled and ($ex[.id] // null)!=null then .substore_excluded=$ex[.id] else . end]
+    | .substore_sync //= "on"
+    | if .substore_sync=="off" then .substore_excluded="已关闭此入站的中心 Sub-Store 同步"
+      elif .enabled and ($ex[.id] // null)!=null then .substore_excluded=$ex[.id] else . end]
     | map(
         # Private keys stay on the machine: a listing shows that they exist, not what they are.
         (if (.xray.inbound.settings.decryption // "none") | test("^none$") | not then
@@ -96,7 +98,7 @@ _node_add() {
   local type=$1; shift
   local cred_uuid='' cred_password='' cred_short_id=''
   local id='' name='' port='' domain='' address='' address_supplied=0 address_source=auto path='' method='2022-blake3-aes-256-gcm' network='tcp' mux=true enabled=true obfs='' masquerade='' security='tls' flow='auto' handshake_server='' handshake_port=443 outbound_json='{}' xray_inbound_json='{}' xray_outbound_json='{}'
-  local remark='' region='' purpose='' line='' tags='' proxy_listen='127.0.0.1' proxy_listen_supplied=0 vless_preview='' vless_network='' vless_listen='::'
+  local substore_sync=on remark='' region='' purpose='' line='' tags='' proxy_listen='127.0.0.1' proxy_listen_supplied=0 vless_preview='' vless_network='' vless_listen='::'
   local -a vless_options=() native_flags=()
   local security_supplied=0 tunnel_target='' follow_redirect=false wg_subnet='' wg_mtu=1420 public_port=''
   while (($#)); do
@@ -122,6 +124,10 @@ _node_add() {
       --sing-box-outbound-json|--outbound-json) outbound_json=$(node_json_argument "${2:?}"); node_validate_json_object 'sing-box outbound JSON' "$outbound_json"; shift 2;;
       --xray-inbound-json) xray_inbound_json=$(node_json_argument "${2:?}"); node_validate_json_object 'Xray inbound JSON' "$xray_inbound_json"; shift 2;;
       --xray-outbound-json) xray_outbound_json=$(node_json_argument "${2:?}"); node_validate_json_object 'Xray outbound JSON' "$xray_outbound_json"; shift 2;;
+      --substore-sync)
+        substore_sync=${2-}
+        [[ "$substore_sync" == on || "$substore_sync" == off ]] || die '--substore-sync 只接受 on 或 off'
+        shift 2;;
       --remark) [[ $# -ge 2 ]] || die '缺少备注'; remark=$2; shift 2;; --region) [[ $# -ge 2 ]] || die '缺少地区'; region=$2; shift 2;; --purpose) [[ $# -ge 2 ]] || die '缺少用途'; purpose=$2; shift 2;; --line) [[ $# -ge 2 ]] || die '缺少线路'; line=$2; shift 2;; --tags) [[ $# -ge 2 ]] || die '缺少标签'; tags=$2; shift 2;;
       *) die "未知参数：$1";;
     esac
@@ -331,8 +337,9 @@ _node_add() {
       node=$(jq -n --arg id "$id" --arg name "$name" --arg protocol "$protocol" --arg listen "$proxy_listen" --argjson port "$port" --arg address "$address" --arg now "$created_at" --argjson enabled "$enabled" '{id:$id,name:$name,protocol:$protocol,enabled:$enabled,listen:$listen,port:$port,server_address:$address,created_at:$now,users:[{id:"default",name:$name,enabled:true,created_at:$now}]}')
       ;;
   esac
-  node=$(jq --arg remark "$remark" --arg region "$region" --arg purpose "$purpose" --arg line "$line" --arg tags "$tags" '
+  node=$(jq --arg sync "$substore_sync" --arg remark "$remark" --arg region "$region" --arg purpose "$purpose" --arg line "$line" --arg tags "$tags" '
     .traffic={configured:false,enabled:false,quota_bytes:null,quota_mode:"total",reset_day:1,upload_rate_bps:null,download_rate_bps:null}
+    | .substore_sync=$sync
     | .metadata={remark:$remark,region:$region,purpose:$purpose,line:$line,tags:($tags | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(length>0)) | unique)}
   ' <<<"$node")
   [[ -z "$public_port" ]] || node=$(node_public_port_patch "$node" "$public_port") || return 1
@@ -446,6 +453,11 @@ _node_set() {
       *) value=${2-}; shift 2;;
     esac
     case "$key" in
+      --substore-sync)
+        [[ "$value" == on || "$value" == off ]] || { rm -f "$candidate"; die '--substore-sync 只接受 on 或 off'; }
+        tmp=$(mktemp "$SBM_RUN/edit.XXXXXX")
+        jq --arg id "$id" --arg v "$value" '(.nodes[]|select(.id==$id)|.substore_sync)=$v' "$candidate" >"$tmp" &&
+          mv "$tmp" "$candidate" || { rm -f "$tmp" "$candidate"; return 1; };;
       --name) tmp=$(mktemp "$SBM_RUN/edit.XXXXXX"); jq --arg id "$id" --arg v "$value" '(.nodes[]|select(.id==$id)|.name)=$v' "$candidate" >"$tmp"; mv "$tmp" "$candidate";;
       --port) validate_port "$value" || die "无效端口：$value"; tmp=$(mktemp "$SBM_RUN/edit.XXXXXX"); jq --arg id "$id" --argjson v "$value" '(.nodes[]|select(.id==$id)|.port)=$v' "$candidate" >"$tmp"; mv "$tmp" "$candidate";;
       --public-port) node=$(jq --arg id "$id" '.nodes[]|select(.id==$id)' "$candidate") && node=$(node_public_port_patch "$node" "$value") || { rm -f "$candidate"; return 1; }

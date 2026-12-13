@@ -9,7 +9,9 @@ Rocky、Alma、Fedora、Arch、openSUSE）。
 配置目录、服务名、端口和防火墙表互不重叠。TUIC、AnyTLS、NaiveProxy、ShadowTLS、Snell 等
 sing-box 协议请使用 sb-manager。
 
-当前版本：`0.1.0-alpha.68`
+当前版本：`0.1.0-alpha.69`
+
+仅作落地的入站可在 Remix 新建或编辑时关闭「同步到 Sub-Store」，或在 `node add` 时加 `--substore-sync off`。已有入站用 `xm node set ID --substore-sync off` 关闭，换成 `on` 恢复。默认开启。手动分享和本机订阅不受影响。
 
 ## 安装
 
