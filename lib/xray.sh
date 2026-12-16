@@ -206,6 +206,19 @@ xray_node_security() {
   jq -r 'if .security!=null then .security elif .protocol=="trojan" then "tls" else "none" end' <<<"$1"
 }
 
+# An XHTTP node behind Cloudflare serves cloudflared over TLS with HTTP/2 on
+# loopback. The certificate is self-signed and only ever seen by cloudflared
+# (noTLSVerify); clients keep getting Cloudflare's certificate.
+xray_cf_origin_tls() {
+  local node=$1 inbound=$2 file="$SBM_SECRETS/cf-origin-cert.json"
+  tunnel_node_origin_h2 "$node" || { printf '%s\n' "$inbound"; return 0; }
+  if ! jq -e '.certificate and .key' "$file" >/dev/null 2>&1; then
+    [[ -x "$SBM_XRAY_BIN" ]] || { log_error '生成回源证书需要 Xray。'; return 1; }
+    (umask 077; "$SBM_XRAY_BIN" tls cert --domain=localhost --expire=87600h >"$file.$" && jq -e '.certificate and .key' "$file.$" >/dev/null && mv -f "$file.$" "$file") || { rm -f "$file.$"; log_error '回源证书生成失败。'; return 1; }
+  fi
+  jq -c --slurpfile c "$file" '.streamSettings.security="tls" | .streamSettings.tlsSettings={alpn:["h2"],certificates:[$c[0]]}' <<<"$inbound"
+}
+
 xray_inbound_for_node() {
   local node=$1 credentials=$2 secret=$3 id domain rendered users security flow target protocol
   protocol=$(jq -r '.protocol' <<<"$node")
@@ -302,6 +315,7 @@ xray_render_config() {
       inbound=$(xray_inbound_for_node "$node" "$credentials" "$secret") || return 1
       [[ -z "$file" ]] || { (umask 077; printf '%s\n' "$inbound" >"$file.$$" && mv -f "$file.$$" "$file") 2>/dev/null || rm -f "$file.$$"; }
     fi
+    inbound=$(xray_cf_origin_tls "$node" "$inbound") || return 1
     rendered+=("$inbound")
   done < <(jq -r '(.nginx_stream.enabled // false) as $mux | (.nginx_stream.routes // []) as $routes |
     .nodes[]? | select(.enabled==true and any(.users[]?; .enabled==true)) | . as $n |

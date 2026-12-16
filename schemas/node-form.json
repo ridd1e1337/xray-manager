@@ -3793,7 +3793,7 @@
    },
    "from": "cloudflare",
    "edit": "no",
-   "note": "节点只在本机监听，TLS 由 Cloudflare 提供；添加后到「Cloudflare Tunnel」里一键建隧道。"
+   "note": "节点只在本机监听，TLS 由 Cloudflare 提供；添加后到「Cloudflare Tunnel」里一键建隧道。XHTTP 的 stream-up / stream-one 模式需要先在 Cloudflare 该域名的「网络 → gRPC」打开。"
   }
  },
  "protocols": [

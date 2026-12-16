@@ -11,6 +11,12 @@ tunnel_node_supported() {
   [[ $(jq -r '.cloudflare // false' <<<"$node") == true ]]
 }
 
+# cloudflared reaches an XHTTP node over HTTPS + HTTP/2 (self-signed, see
+# xray_cf_origin_tls): stream-up / stream-one need HTTP/2 all the way.
+tunnel_node_origin_h2() {
+  [[ $(jq -r '.cloudflare // false' <<<"$1") == true && $(vless_node_network "$1" 2>/dev/null || true) == xhttp ]]
+}
+
 node_protocol_label() {
   case "$1" in
     vmess) printf 'VMess' ;;

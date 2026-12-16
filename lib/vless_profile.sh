@@ -362,7 +362,6 @@ vless_profile_validate() (
   if jq -e '.cloudflare==true' <<<"$node" >/dev/null; then
     [[ $(jq -r '.security // "none"' <<<"$node") == none ]] || { log_error '经 Cloudflare 的节点安全层必须是「无」：TLS 由 Cloudflare 提供。'; return 1; }
     case "$(vless_node_network "$node")" in ws|xhttp|httpupgrade) ;; *) log_error '经 Cloudflare 的节点传输只能是 WebSocket、XHTTP 或 HTTPUpgrade。'; return 1;; esac
-    case "$(jq -r '.xray.inbound.streamSettings.xhttpSettings.mode // "auto"' <<<"$node")" in ''|auto|packet-up) ;; *) log_error '经 Cloudflare 的 XHTTP 节点模式只能是 auto 或 packet-up：Cloudflare Tunnel 不支持流式上行。'; return 1;; esac
     case "$(jq -r '.listen // ""' <<<"$node")" in 127.0.0.1|::1) ;; *) log_error '经 Cloudflare 的节点只在本机监听。'; return 1;; esac
   fi
   id=$(jq -r '.id' <<<"$node") || return 1
