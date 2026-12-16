@@ -4,6 +4,11 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.76
+
+- 经 Cloudflare 的 VLESS 节点默认启用 VLESS 加密（ML-KEM-768），Cloudflare 解开 TLS 后看到的仍是密文；`--vless-auth none` 可关闭，`--vless-auth x25519` 换算法。路径未指定或为 `/` 时改为随机路径。
+- `xm node add vless-ws-cf` 现在等同于 `xm node add vless --transport ws --cloudflare`（因此也带加密）；表单里的「VLESS + WS（Cloudflare）」类型并入 VLESS 的「WebSocket + Cloudflare 隧道」预设。已有的 `vless-ws-cf` 节点不受影响。
+
 ## 0.1.0-alpha.75
 
 - 经 Cloudflare 的 VLESS 节点：端口填 443（表单默认值）时改为自动选一个本机端口，避免与已占用的 443 冲突。

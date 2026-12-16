@@ -111,6 +111,8 @@ node_native_fragment() {
 
 _node_add() {
   local type=$1; shift
+  # vless-ws-cf is shorthand for a VLESS WebSocket node behind Cloudflare.
+  if [[ "$type" == vless-ws-cf ]]; then type=vless; set -- --transport ws --cloudflare "$@"; fi
   local cred_uuid='' cred_password='' cred_short_id=''
   local id='' name='' port='' domain='' address='' address_supplied=0 address_source=auto path='' method='2022-blake3-aes-256-gcm' network='tcp' mux=true enabled=true obfs='' masquerade='' security='tls' flow='auto' handshake_server='' handshake_port=443 outbound_json='{}' xray_inbound_json='{}' xray_outbound_json='{}'
   local cloudflare=0 substore_sync=on remark='' region='' purpose='' line='' tags='' proxy_listen='127.0.0.1' proxy_listen_supplied=0 vless_preview='' vless_network='' vless_listen='::'
@@ -161,6 +163,11 @@ _node_add() {
     # default for VLESS) is usually taken and never needed here.
     [[ "$port" != 443 ]] || port=''
     port=${port:-$(node_choose_port tcp)}
+    # "/" is the form's default too; a public hostname gets a private path.
+    [[ -n "$path" && "$path" != / ]] || path="/$(random_hex 16)"
+    # Cloudflare ends the client's TLS, so VLESS Encryption is on unless the
+    # caller chose otherwise (--vless-auth none turns it off).
+    [[ " ${vless_options[*]} " == *" --vless-auth "* || " ${vless_options[*]} " == *" --vless-encryption "* || " ${vless_options[*]} " == *" --vless-decryption "* ]] || vless_options+=(--vless-auth mlkem768)
   fi
   if [[ "$SBM_SKIP_INIT" != 1 ]] && ! command_exists ss && declare -F dependency_require_feature >/dev/null 2>&1; then
     dependency_require_feature probe || die '节点端口探测需要 iproute2/ss；请运行 xm deps install probe。'

@@ -3793,7 +3793,7 @@
    },
    "from": "cloudflare",
    "edit": "no",
-   "note": "节点只在本机监听，TLS 由 Cloudflare 提供；添加后到「Cloudflare Tunnel」里一键建隧道。XHTTP 的 stream-up / stream-one 模式需要先在 Cloudflare 该域名的「网络 → gRPC」打开。"
+   "note": "节点只在本机监听，TLS 由 Cloudflare 提供，并默认启用 VLESS 加密（ML-KEM-768），Cloudflare 看不到内容；添加后到「Cloudflare Tunnel」里一键建隧道。XHTTP 的 stream-up / stream-one 模式需要先在 Cloudflare 该域名的「网络 → gRPC」打开。"
   }
  },
  "protocols": [
@@ -4074,11 +4074,12 @@
     },
     {
      "label": "XHTTP + Cloudflare 隧道",
-     "note": "不需要证书和公网端口",
+     "note": "不需要证书和公网端口，带 VLESS 加密",
      "values": {
       "security": "none",
       "transport": "xhttp",
-      "cloudflare": true
+      "cloudflare": true,
+      "vless_auth": "mlkem768"
      }
     },
     {
@@ -4086,7 +4087,8 @@
      "values": {
       "security": "none",
       "transport": "ws",
-      "cloudflare": true
+      "cloudflare": true,
+      "vless_auth": "mlkem768"
      }
     }
    ]
@@ -4643,26 +4645,6 @@
     "cf_domain"
    ],
    "state": "vmess-ws-cf"
-  },
-  {
-   "type": "vless-ws-cf",
-   "label": "VLESS + WS（Cloudflare）",
-   "note": "VLESS + WebSocket，配合 Cloudflare CDN 或 Tunnel 使用。",
-   "fields": [
-    "enable",
-    "name",
-    {
-     "key": "port",
-     "auto": true
-    },
-    "total",
-    "reset_day",
-    "expiry",
-    "uuid",
-    "ws_path",
-    "cf_domain"
-   ],
-   "state": "vless-ws-cf"
   },
   {
    "type": "socks",

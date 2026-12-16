@@ -13,7 +13,7 @@ Simplified example:
 ```json
 {
   "schema_version": 2,
-  "manager_version": "0.1.0-alpha.75",
+  "manager_version": "0.1.0-alpha.76",
   "settings": {
     "log_level": "warn",
     "default_server_address": "",
@@ -74,7 +74,7 @@ subscriptions advertise when a redirect on the host forwards it to `port`; absen
 |---|---|---|---|
 | `vless` | `security` none/tls/reality, `flow`, `domain`, `handshake_server/port` | `uuid` | REALITY keys, short id |
 | `vmess` | `security` none/tls, `domain` | `uuid` | — |
-| `vless-ws-cf` | 同 `vmess-ws-cf` | `uuid` | — |
+| `vless-ws-cf` | 同 `vmess-ws-cf`；旧版本创建的节点，新建时改为 `vless` + `cloudflare: true` | `uuid` | — |
 | `vless` + `cloudflare: true` | 经 Cloudflare 的 VLESS：`listen` 为本机，`domain` / `server_address` 是隧道域名与客户端地址（可为空，等隧道填写） | `uuid` | — |
 | `vmess-ws-cf` | `ws_path`, `client_address` (Cloudflare Tunnel) | `uuid` | — |
 | `trojan` | `security` tls/reality, `domain`, `handshake_*` | `password` | REALITY keys |
