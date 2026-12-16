@@ -30,6 +30,7 @@ _node_share_uri() {
   protocol=$(jq -r '.protocol' <<<"$node")
   case "$protocol" in
     vmess-ws-cf) protocol_vmess_share "$node" "$secret" "$node_secret" ;;
+    vless-ws-cf|vless-xhttp-cf) protocol_vless_cf_share "$node" "$secret" ;;
     shadowsocks|vmess) protocol_vless_share "$node" "$secret" "$node_secret" ;;
     hysteria2) protocol_hy2_share "$node" "$secret" "$node_secret" ;;
     trojan) protocol_vless_share "$node" "$secret" "$node_secret" ;;
@@ -51,6 +52,7 @@ node_client_outbound() {
   tag="proxy-${id}-${user_id}"
   case "$protocol" in
     vmess-ws-cf) outbound=$(protocol_vmess_client_outbound "$node" "$secret" "$node_secret") ;;
+    vless-ws-cf|vless-xhttp-cf) outbound=$(protocol_vless_cf_client_outbound "$node" "$secret") || return 1 ;;
     shadowsocks|vmess) outbound=$(protocol_vless_client_outbound "$node" "$secret" "$node_secret") || return 1 ;;
     hysteria2) outbound=$(protocol_hy2_client_outbound "$node" "$secret" "$node_secret") ;;
     trojan) outbound=$(protocol_vless_client_outbound "$node" "$secret" "$node_secret") || return 1 ;;

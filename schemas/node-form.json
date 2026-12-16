@@ -63,8 +63,14 @@
    "required": true,
    "value": "on",
    "options": [
-    {"value": "on", "label": "开启"},
-    {"value": "off", "label": "关闭"}
+    {
+     "value": "on",
+     "label": "开启"
+    },
+    {
+     "value": "off",
+     "label": "关闭"
+    }
    ],
    "note": "仅作落地时可关闭。此入站的所有用户将从中心订阅移除，仍可手动分享。"
   },
@@ -4600,6 +4606,46 @@
     "cf_domain"
    ],
    "state": "vmess-ws-cf"
+  },
+  {
+   "type": "vless-ws-cf",
+   "label": "VLESS + WS（Cloudflare）",
+   "note": "VLESS + WebSocket，配合 Cloudflare CDN 或 Tunnel 使用。",
+   "fields": [
+    "enable",
+    "name",
+    {
+     "key": "port",
+     "auto": true
+    },
+    "total",
+    "reset_day",
+    "expiry",
+    "uuid",
+    "ws_path",
+    "cf_domain"
+   ],
+   "state": "vless-ws-cf"
+  },
+  {
+   "type": "vless-xhttp-cf",
+   "label": "VLESS + XHTTP（Cloudflare）",
+   "note": "VLESS + XHTTP，配合 Cloudflare CDN 或 Tunnel 使用；客户端需支持 XHTTP。",
+   "fields": [
+    "enable",
+    "name",
+    {
+     "key": "port",
+     "auto": true
+    },
+    "total",
+    "reset_day",
+    "expiry",
+    "uuid",
+    "ws_path",
+    "cf_domain"
+   ],
+   "state": "vless-xhttp-cf"
   },
   {
    "type": "socks",

@@ -520,9 +520,22 @@ ui_add_node() {
     '8. Tunnel 端口转发（dokodemo-door）' \
     '9. SOCKS5 / HTTP / mixed 认证代理' \
     '10. MASQUE（HTTP/3 connect-ip）' \
+    '11. VLESS + WebSocket + Cloudflare Tunnel' \
+    '12. VLESS + XHTTP + Cloudflare Tunnel' \
     '0. 返回'
-  ui_menu_choice choice '选择协议' 10
+  ui_menu_choice choice '选择协议' 12
   case "$choice" in
+    11|12)
+      local cf_type=vless-ws-cf cf_name='VLESS WS Cloudflare' cf_domain cf_address
+      [[ "$choice" == 11 ]] || { cf_type=vless-xhttp-cf; cf_name='VLESS XHTTP Cloudflare'; }
+      prompt_value cf_name '节点名称' "$cf_name" || return $?
+      prompt_value cf_domain '固定 Tunnel 域名（Quick Tunnel 可留空）' '' || return $?
+      prompt_value cf_address '客户端连接地址' "$(ui_client_address_default "$cf_domain")" || return $?
+      local cf_args=("$cf_type" --name "$cf_name")
+      [[ -z "$cf_domain" ]] || cf_args+=(--domain "$cf_domain")
+      [[ -z "$cf_address" ]] || cf_args+=(--address "$cf_address")
+      ui_add_node_and_deliver "${cf_args[@]}"
+      return $?;;
     2) ui_stream_node_add vmess; return $?;;
     4) ui_stream_node_add trojan; return $?;;
     5) ui_stream_node_add shadowsocks; return $?;;

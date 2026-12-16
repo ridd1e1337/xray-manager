@@ -21,6 +21,7 @@ source "$SBM_LIB/lib/website_mux.sh"
 source "$SBM_LIB/lib/caddy.sh"
 source "$SBM_LIB/lib/maintenance.sh"
 source "$SBM_LIB/protocols/vmess_ws_cf.sh"
+source "$SBM_LIB/protocols/vless_cf.sh"
 source "$SBM_LIB/protocols/hysteria2.sh"
 source "$SBM_LIB/protocols/vless.sh"
 source "$SBM_LIB/protocols/proxy.sh"
@@ -80,7 +81,7 @@ sb_help_full() {
   xm vps systems                 查看各功能支持的 Linux 系统与当前环境
   xm node list [--json] [--tag TAG] [--region REGION] 列出节点
   xm quick                       添加节点向导
-  xm node add <vless|vmess|vmess-ws-cf|trojan|ss|hy2|wireguard|masque|tunnel|socks|http|mixed> [参数]
+  xm node add <vless|vmess|vmess-ws-cf|vless-ws-cf|vless-xhttp-cf|trojan|ss|hy2|wireguard|masque|tunnel|socks|http|mixed> [参数]
   xm node expiry ID [--days N|--at UTC_TIMESTAMP|--clear]
   xm node show <ID>
   xm node schema                 输出节点表单描述 JSON（协议与参数；供网页面板生成表单）

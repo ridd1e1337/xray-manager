@@ -4,6 +4,10 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.72
+
+- 新增节点类型 `vless-ws-cf` 与 `vless-xhttp-cf`（VLESS + WebSocket / XHTTP，经 Cloudflare Tunnel 或 CDN）：`xm node add vless-ws-cf|vless-xhttp-cf`，用法与 `vmess-ws-cf` 相同，可直接用 `xm tunnel auto`。XHTTP 分享链接使用 packet-up 模式，不生成 sing-box 客户端配置。`schemas/node-form.json` 同步新增这两种类型。
+
 ## 0.1.0-alpha.71
 
 - 新增 `xm tunnel auto <节点> <域名>`：用已保存的 Cloudflare API Token 自动建隧道、配置回源和 DNS，不用再打开 Cloudflare 控制台；Token 需加「账户 → Cloudflare Tunnel → 编辑」。停用隧道或删节点时自动清理。菜单「CF Tunnel」第 3 项改为一键固定隧道，其后各项顺延。

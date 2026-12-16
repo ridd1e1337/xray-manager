@@ -10,6 +10,8 @@ node_protocol_label() {
     wireguard) printf 'WireGuard' ;;
     masque) printf 'MASQUE' ;;
     vmess-ws-cf) printf 'VMess-WS-CF' ;;
+    vless-ws-cf) printf 'VLESS-WS-CF' ;;
+    vless-xhttp-cf) printf 'VLESS-XHTTP-CF' ;;
     shadowsocks) printf 'Shadowsocks' ;;
     hysteria2) printf 'Hysteria2' ;;
     trojan) printf 'Trojan' ;;
@@ -168,6 +170,15 @@ _node_add() {
       name=${name:-VMess}; address=${address:-${default_address:-${domain:-}}}
       secret=$(jq -n --arg uuid "$(random_uuid)" '{uuid:$uuid}')
       ;;
+    vless-ws-cf|vless-xhttp-cf)
+      protocol=$type; base=vless-cf; transport=tcp
+      [[ -n "$port" ]] || port=$(node_choose_port tcp)
+      [[ -n "$path" ]] || path="/$(random_hex 16)-vl"
+      path=$(normalize_ws_path "$path")
+      if [[ -z "$name" ]]; then name='VLESS WS Cloudflare'; [[ "$type" != vless-xhttp-cf ]] || name='VLESS XHTTP Cloudflare'; fi
+      [[ -n "$address" ]] || address=$domain
+      secret=$(jq -n --arg uuid "$(random_uuid)" '{uuid:$uuid}')
+      ;;
     vmess-ws-cf)
       protocol=vmess-ws-cf; base=vmess-cf; transport=tcp
       [[ -n "$port" ]] || port=$(node_choose_port tcp)
@@ -301,9 +312,9 @@ _node_add() {
       node=$(jq -n --arg id "$id" --arg name "$name" --argjson port "$port" --arg domain "$domain" --arg address "$address" --arg security "$security" --arg now "$created_at" --argjson enabled "$enabled" \
         '{id:$id,name:$name,protocol:"vmess",enabled:$enabled,listen:"::",port:$port,domain:$domain,server_address:$address,security:$security,created_at:$now,users:[{id:"default",name:$name,enabled:true,created_at:$now}]}')
       ;;
-    vmess-ws-cf)
-      node=$(jq -n --arg id "$id" --arg name "$name" --argjson port "$port" --arg path "$path" --arg domain "$domain" --arg address "$address" --arg now "$created_at" --argjson enabled "$enabled" \
-        '{id:$id,name:$name,protocol:"vmess-ws-cf",enabled:$enabled,listen:"127.0.0.1",port:$port,ws_path:$path,domain:$domain,client_address:$address,created_at:$now,users:[{id:"default",name:$name,enabled:true,created_at:$now}]}')
+    vmess-ws-cf|vless-ws-cf|vless-xhttp-cf)
+      node=$(jq -n --arg protocol "$protocol" --arg id "$id" --arg name "$name" --argjson port "$port" --arg path "$path" --arg domain "$domain" --arg address "$address" --arg now "$created_at" --argjson enabled "$enabled" \
+        '{id:$id,name:$name,protocol:$protocol,enabled:$enabled,listen:"127.0.0.1",port:$port,ws_path:$path,domain:$domain,client_address:$address,created_at:$now,users:[{id:"default",name:$name,enabled:true,created_at:$now}]}')
       ;;
     shadowsocks)
       node=$(jq -n --arg id "$id" --arg name "$name" --argjson port "$port" --arg network "$network" --arg method "$method" --arg address "$address" --arg address_source "$address_source" --arg now "$created_at" --argjson mux "$mux" --argjson enabled "$enabled" \
@@ -359,7 +370,7 @@ _node_add() {
     if [[ "$security" == reality ]]; then
       node=$(jq --arg hs "$handshake_server" --argjson hp "$handshake_port" '.handshake_server=$hs | .handshake_port=$hp' <<<"$node") || return 1
     fi
-    [[ -z "$path" || "$protocol" == vmess-ws-cf ]] || stream_args+=(--path "$path")
+    [[ -z "$path" || "$protocol" == *-cf ]] || stream_args+=(--path "$path")
     [[ -z "$domain" || "$protocol" == trojan ]] || stream_args+=(--domain "$domain")
     stream_args+=("${vless_options[@]}")
     if (( ${#stream_args[@]} > 0 )); then node=$(vless_config_apply "$node" "${stream_args[@]}") || return 1; fi
@@ -367,7 +378,7 @@ _node_add() {
       validate_domain "$(jq -r '.domain // ""' <<<"$node")" || die 'TLS 需要有效的 --domain。'
     fi
   fi
-  if [[ "$protocol" != vmess-ws-cf ]]; then
+  if [[ "$protocol" != *-cf ]]; then
     node=$(jq --arg source "$address_source" '.server_address_source=$source' <<<"$node")
   fi
   if [[ "$enabled" == true ]]; then
@@ -422,7 +433,7 @@ _node_rotate() {
   state_user_exists "$id" "$user_id" || die "用户不存在：$id/$user_id"
   protocol=$(jq -r '.protocol' <<<"$node"); path=$(state_user_secret_path "$id" "$user_id"); backup=$(mktemp "$SBM_RUN/secret.backup.XXXXXX"); cp -a "$path" "$backup"
   case "$protocol" in
-    vmess|vmess-ws-cf) new=$(jq -n --arg uuid "$(random_uuid)" '{uuid:$uuid}') ;;
+    vmess|vmess-ws-cf|vless-ws-cf|vless-xhttp-cf) new=$(jq -n --arg uuid "$(random_uuid)" '{uuid:$uuid}') ;;
     shadowsocks) new=$(jq -n --arg password "$(ss2022_key "$(jq -r '.method' <<<"$node")")" '{password:$password}') ;;
     hysteria2)
       new=$(jq -n --arg password "$(random_password 24)" '{password:$password}') ;;
@@ -462,7 +473,7 @@ _node_set() {
       --port) validate_port "$value" || die "无效端口：$value"; tmp=$(mktemp "$SBM_RUN/edit.XXXXXX"); jq --arg id "$id" --argjson v "$value" '(.nodes[]|select(.id==$id)|.port)=$v' "$candidate" >"$tmp"; mv "$tmp" "$candidate";;
       --public-port) node=$(jq --arg id "$id" '.nodes[]|select(.id==$id)' "$candidate") && node=$(node_public_port_patch "$node" "$value") || { rm -f "$candidate"; return 1; }
         tmp=$(mktemp "$SBM_RUN/edit.XXXXXX"); jq --arg id "$id" --argjson v "$node" '(.nodes[]|select(.id==$id))=$v' "$candidate" >"$tmp"; mv "$tmp" "$candidate";;
-      --address) validate_address "$value" || die "无效地址"; tmp=$(mktemp "$SBM_RUN/edit.XXXXXX"); jq --arg id "$id" --arg v "$value" '(.nodes[]|select(.id==$id)) |= if .protocol=="vmess-ws-cf" then .client_address=$v else .server_address=$v | .server_address_source="manual" end' "$candidate" >"$tmp"; mv "$tmp" "$candidate";;
+      --address) validate_address "$value" || die "无效地址"; tmp=$(mktemp "$SBM_RUN/edit.XXXXXX"); jq --arg id "$id" --arg v "$value" '(.nodes[]|select(.id==$id)) |= if (.protocol|endswith("-cf")) then .client_address=$v else .server_address=$v | .server_address_source="manual" end' "$candidate" >"$tmp"; mv "$tmp" "$candidate";;
       --domain) validate_domain "$value" || die "无效域名：$value"; tmp=$(mktemp "$SBM_RUN/edit.XXXXXX"); jq --arg id "$id" --arg v "$value" '(.nodes[]|select(.id==$id)|.domain)=$v' "$candidate" >"$tmp"; mv "$tmp" "$candidate";;
       --path) value=$(normalize_ws_path "$value"); tmp=$(mktemp "$SBM_RUN/edit.XXXXXX"); jq --arg id "$id" --arg v "$value" '(.nodes[]|select(.id==$id)|.ws_path)=$v' "$candidate" >"$tmp"; mv "$tmp" "$candidate";;
       --method)
@@ -502,7 +513,7 @@ _node_set() {
     esac
   done
   protocol=$(jq -r --arg id "$id" '.nodes[]|select(.id==$id)|.protocol' "$candidate")
-  [[ "$protocol" == vmess-ws-cf || -n $(jq -r --arg id "$id" '.nodes[]|select(.id==$id)|.server_address // ""' "$candidate") ]] || log_warn "节点尚未设置客户端服务器地址。"
+  [[ "$protocol" == *-cf || -n $(jq -r --arg id "$id" '.nodes[]|select(.id==$id)|.server_address // ""' "$candidate") ]] || log_warn "节点尚未设置客户端服务器地址。"
   if [[ ${SBM_DRY_RUN:-0} == 1 ]]; then
     config_preview_candidate "$candidate"
     rm -f "$candidate"
@@ -553,7 +564,7 @@ node_user_generate_secret() {
   local node=$1 user_id=${2:-default} protocol
   protocol=$(jq -r '.protocol' <<<"$node")
   case "$protocol" in
-    vmess|vmess-ws-cf) jq -n --arg uuid "$(random_uuid)" '{uuid:$uuid}' ;;
+    vmess|vmess-ws-cf|vless-ws-cf|vless-xhttp-cf) jq -n --arg uuid "$(random_uuid)" '{uuid:$uuid}' ;;
     masque) jq -n --arg pass "$(random_password 24)" '{password:$pass}' ;;
     wireguard) jq --arg address "$(wireguard_next_address "$node")" '. + {address:$address}' <<<"$(wireguard_keypair)" ;;
     shadowsocks) jq -n --arg password "$(ss2022_key "$(jq -r '.method' <<<"$node")")" '{password:$password}' ;;
