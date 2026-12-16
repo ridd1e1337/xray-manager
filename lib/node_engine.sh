@@ -157,6 +157,9 @@ _node_add() {
     [[ -z "$domain" ]] || validate_domain "$domain" || die '无效域名。'
     security=none; vless_options+=(--security none); proxy_listen=127.0.0.1; proxy_listen_supplied=1
     [[ -n "$address" ]] || address=$domain
+    # The inbound is loopback-only, so the port is internal; 443 (the form's
+    # default for VLESS) is usually taken and never needed here.
+    [[ "$port" != 443 ]] || port=''
     port=${port:-$(node_choose_port tcp)}
   fi
   if [[ "$SBM_SKIP_INIT" != 1 ]] && ! command_exists ss && declare -F dependency_require_feature >/dev/null 2>&1; then

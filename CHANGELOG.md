@@ -4,6 +4,10 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.75
+
+- 经 Cloudflare 的 VLESS 节点：端口填 443（表单默认值）时改为自动选一个本机端口，避免与已占用的 443 冲突。
+
 ## 0.1.0-alpha.74
 
 - 经 Cloudflare 的 XHTTP 节点放开 stream-up / stream-one：cloudflared 改用 HTTPS + HTTP/2 回源（节点在本机带一张自签证书，`xm tunnel auto|quick` 自动配置，手动绑定时按提示在控制台打开 No TLS Verify 和 HTTP2 connection）。这两种模式还需要在 Cloudflare 该域名的「网络 → gRPC」打开；auto / packet-up 不需要。
