@@ -38,6 +38,9 @@ protocol_vless_export_result() {
 
 protocol_vless_export_value() {
   local mode=$1 node=$2 secret=$3 node_secret=$4 result
+  if jq -e '.cloudflare==true and (.domain // "")==""' <<<"$node" >/dev/null; then
+    log_warn "节点 $(jq -r '.id' <<<"$node") 尚未配置 Tunnel 域名/客户端地址。"; return 1
+  fi
   result=$(protocol_vless_export_result "$mode" "$node" "$secret" "$node_secret") || return 1
   if ! jq -e '.ok==true' <<<"$result" >/dev/null; then
     log_warn "$(jq -r '.reason' <<<"$result")"

@@ -136,10 +136,10 @@ xray_protocol_inbound() {
       clients=$(jq --arg n "$id" '[.[] | {id:.uuid,email:($n+":"+.id),level:0}]' <<<"$credentials") || return 1
       jq --argjson c "$clients" --arg path "$(jq -r '.ws_path' <<<"$node")" \
         '. + {protocol:"vmess",settings:{clients:$c},streamSettings:{network:"ws",wsSettings:{path:$path}}}' <<<"$base";;
-    vless-ws-cf|vless-xhttp-cf)
+    vless-ws-cf)
       clients=$(jq --arg n "$id" '[.[] | {id:.uuid,email:($n+":"+.id),level:0}]' <<<"$credentials") || return 1
-      jq --argjson c "$clients" --arg path "$(jq -r '.ws_path' <<<"$node")" --arg net "$([[ "$protocol" == vless-xhttp-cf ]] && echo xhttp || echo ws)" \
-        '. + {protocol:"vless",settings:{clients:$c,decryption:"none"},streamSettings:(if $net=="xhttp" then {network:"xhttp",xhttpSettings:{path:$path,mode:"auto"}} else {network:"ws",wsSettings:{path:$path}} end)}' <<<"$base";;
+      jq --argjson c "$clients" --arg path "$(jq -r '.ws_path' <<<"$node")" \
+        '. + {protocol:"vless",settings:{clients:$c,decryption:"none"},streamSettings:{network:"ws",wsSettings:{path:$path}}}' <<<"$base";;
     trojan)
       clients=$(jq --arg n "$id" '[.[] | {password,email:($n+":"+.id),level:0}]' <<<"$credentials") || return 1
       jq --argjson c "$clients" --argjson tls "$(xray_tls_settings "$domain")" \

@@ -521,13 +521,11 @@ ui_add_node() {
     '9. SOCKS5 / HTTP / mixed 认证代理' \
     '10. MASQUE（HTTP/3 connect-ip）' \
     '11. VLESS + WebSocket + Cloudflare Tunnel' \
-    '12. VLESS + XHTTP + Cloudflare Tunnel' \
     '0. 返回'
-  ui_menu_choice choice '选择协议' 12
+  ui_menu_choice choice '选择协议' 11
   case "$choice" in
-    11|12)
+    11)
       local cf_type=vless-ws-cf cf_name='VLESS WS Cloudflare' cf_domain cf_address
-      [[ "$choice" == 11 ]] || { cf_type=vless-xhttp-cf; cf_name='VLESS XHTTP Cloudflare'; }
       prompt_value cf_name '节点名称' "$cf_name" || return $?
       prompt_value cf_domain '固定 Tunnel 域名（Quick Tunnel 可留空）' '' || return $?
       prompt_value cf_address '客户端连接地址' "$(ui_client_address_default "$cf_domain")" || return $?
@@ -555,7 +553,7 @@ ui_add_node() {
   case "$choice" in
     1)
       prompt_value name '节点名称' 'VMess WS Cloudflare'; prompt_value domain '固定 Tunnel 域名（Quick Tunnel 可留空）' ''; prompt_value address '客户端连接地址' "$(ui_client_address_default "$domain")"
-      local args=(vmess --name "$name")
+      local args=(vmess-ws-cf --name "$name")
       [[ -n "$domain" ]] && args+=(--domain "$domain")
       [[ -n "$address" ]] && args+=(--address "$address")
       ui_add_node_and_deliver "${args[@]}"

@@ -330,6 +330,24 @@ _vless_xray_client_outbound() {
     else . end' <<<"$stream") || return 1
   client=$(jq --argjson stream "$stream" '.streamSettings=$stream' <<<"$client") || return 1
   vless_profile_pair_check "$inbound" "$client" "$public" "$verify" || return 1
+  # A node behind Cloudflare (.cloudflare, Tunnel or CDN): the client connects
+  # to the hostname on 443 with TLS; every other transport setting stays as
+  # configured. XHTTP "auto" becomes packet-up, the mode that survives a proxy
+  # that buffers uploads. Without a hostname yet, a placeholder keeps the
+  # profile checkable; exports refuse it (protocol_vless_export_value).
+  client=$(jq --argjson node "$node" '
+    if ($node.cloudflare // false)!=true then . else
+      (if ($node.domain // "")=="" then "tunnel.invalid" else $node.domain end) as $d
+      | (if ($node.server_address // "")=="" then $d else $node.server_address end) as $a
+      | (if .settings.vnext!=null then .settings.vnext[0] |= (.address=$a | .port=443) else .settings.servers[0] |= (.address=$a | .port=443) end)
+      | .streamSettings.security="tls"
+      | .streamSettings.tlsSettings=({serverName:$d,fingerprint:"chrome"} + (if (.streamSettings.network|IN("ws","httpupgrade")) then {alpn:["http/1.1"]} else {} end))
+      | if .streamSettings.network=="ws" then .streamSettings.wsSettings=((.streamSettings.wsSettings // {}) + {host:$d})
+        elif .streamSettings.network=="httpupgrade" then .streamSettings.httpupgradeSettings=((.streamSettings.httpupgradeSettings // {}) + {host:$d})
+        elif .streamSettings.network=="xhttp" then .streamSettings.xhttpSettings=((.streamSettings.xhttpSettings // {}) + {host:$d}
+          | if (.mode // "auto")=="auto" then .mode="packet-up" else . end)
+        else . end
+    end' <<<"$client") || return 1
   # Upstream supports reverse only in the current simplified VLESS shape.
   jq 'if .settings.vnext[0].users[0].reverse!=null then
       .settings.vnext[0] as $endpoint | .settings=($endpoint.users[0]+{address:$endpoint.address,port:$endpoint.port})
@@ -339,6 +357,14 @@ _vless_xray_client_outbound() {
 vless_profile_validate() (
   local node=$1 secret=$2 state=${3:-$SBM_STATE} credential outbound tmp log id
   xray_stream_protocol "$(jq -r .protocol <<<"$node")" || return 0
+  # Behind Cloudflare: plain HTTP on loopback, and only what a Cloudflare
+  # Tunnel carries (it buffers uploads, so XHTTP stream-up / stream-one fail).
+  if jq -e '.cloudflare==true' <<<"$node" >/dev/null; then
+    [[ $(jq -r '.security // "none"' <<<"$node") == none ]] || { log_error '经 Cloudflare 的节点安全层必须是「无」：TLS 由 Cloudflare 提供。'; return 1; }
+    case "$(vless_node_network "$node")" in ws|xhttp|httpupgrade) ;; *) log_error '经 Cloudflare 的节点传输只能是 WebSocket、XHTTP 或 HTTPUpgrade。'; return 1;; esac
+    case "$(jq -r '.xray.inbound.streamSettings.xhttpSettings.mode // "auto"' <<<"$node")" in ''|auto|packet-up) ;; *) log_error '经 Cloudflare 的 XHTTP 节点模式只能是 auto 或 packet-up：Cloudflare Tunnel 不支持流式上行。'; return 1;; esac
+    case "$(jq -r '.listen // ""' <<<"$node")" in 127.0.0.1|::1) ;; *) log_error '经 Cloudflare 的节点只在本机监听。'; return 1;; esac
+  fi
   id=$(jq -r '.id' <<<"$node") || return 1
   credential=$(node_enabled_credentials "$node" | jq -c '.[0] // empty') || return 1
   if [[ -z "$credential" ]]; then

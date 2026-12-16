@@ -3775,6 +3775,25 @@
      "streamSettings.xhttpSettings.xmux.hKeepAlivePeriod"
     ]
    ]
+  },
+  "cloudflare": {
+   "label": "经 Cloudflare（隧道 / CDN）",
+   "kind": "switch",
+   "group": "security",
+   "flag": "--cloudflare",
+   "when": {
+    "security": [
+     "none"
+    ],
+    "transport": [
+     "ws",
+     "xhttp",
+     "httpupgrade"
+    ]
+   },
+   "from": "cloudflare",
+   "edit": "no",
+   "note": "节点只在本机监听，TLS 由 Cloudflare 提供；添加后到「Cloudflare Tunnel」里一键建隧道。"
   }
  },
  "protocols": [
@@ -3892,6 +3911,7 @@
       }
      ]
     },
+    "cloudflare",
     {
      "key": "domain",
      "when": {
@@ -4050,6 +4070,23 @@
       "security": "none",
       "transport": "kcp",
       "vless_auth": "x25519"
+     }
+    },
+    {
+     "label": "XHTTP + Cloudflare 隧道",
+     "note": "不需要证书和公网端口",
+     "values": {
+      "security": "none",
+      "transport": "xhttp",
+      "cloudflare": true
+     }
+    },
+    {
+     "label": "WebSocket + Cloudflare 隧道",
+     "values": {
+      "security": "none",
+      "transport": "ws",
+      "cloudflare": true
      }
     }
    ]
@@ -4626,26 +4663,6 @@
     "cf_domain"
    ],
    "state": "vless-ws-cf"
-  },
-  {
-   "type": "vless-xhttp-cf",
-   "label": "VLESS + XHTTP（Cloudflare）",
-   "note": "VLESS + XHTTP，配合 Cloudflare CDN 或 Tunnel 使用；客户端需支持 XHTTP。",
-   "fields": [
-    "enable",
-    "name",
-    {
-     "key": "port",
-     "auto": true
-    },
-    "total",
-    "reset_day",
-    "expiry",
-    "uuid",
-    "ws_path",
-    "cf_domain"
-   ],
-   "state": "vless-xhttp-cf"
   },
   {
    "type": "socks",

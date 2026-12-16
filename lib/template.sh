@@ -51,7 +51,7 @@ node_add_from_defaults() {
   [[ $(jq -c '.singbox.outbound // {}' <<<"$defaults") == '{}' ]] || args+=(--sing-box-outbound-json "$(jq -c '.singbox.outbound' <<<"$defaults")")
   case "$protocol" in
     socks|http|mixed) args+=(--listen "${v[listen]}");;
-    vmess-ws-cf|vless-ws-cf|vless-xhttp-cf) [[ -z "${v[ws_path]}" ]] || args+=(--path "${v[ws_path]}");;
+    vmess-ws-cf|vless-ws-cf) [[ -z "${v[ws_path]}" ]] || args+=(--path "${v[ws_path]}");;
     shadowsocks) args+=(--method "${v[method]}" --network "${v[network]:-tcp}"); [[ -z "${v[security]}" ]] || args+=(--security "${v[security]}");;
     hysteria2) [[ "${v[obfs]}" != salamander ]] || args+=(--obfs salamander); [[ -z "${v[masquerade]}" ]] || args+=(--masquerade "${v[masquerade]}");;
     vless|vmess|trojan)

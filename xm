@@ -81,7 +81,7 @@ sb_help_full() {
   xm vps systems                 查看各功能支持的 Linux 系统与当前环境
   xm node list [--json] [--tag TAG] [--region REGION] 列出节点
   xm quick                       添加节点向导
-  xm node add <vless|vmess|vmess-ws-cf|vless-ws-cf|vless-xhttp-cf|trojan|ss|hy2|wireguard|masque|tunnel|socks|http|mixed> [参数]
+  xm node add <vless|vmess|vmess-ws-cf|vless-ws-cf|trojan|ss|hy2|wireguard|masque|tunnel|socks|http|mixed> [参数]
   xm node expiry ID [--days N|--at UTC_TIMESTAMP|--clear]
   xm node show <ID>
   xm node schema                 输出节点表单描述 JSON（协议与参数；供网页面板生成表单）
@@ -93,7 +93,7 @@ sb_help_full() {
                  [--remark TEXT] [--region REGION] [--purpose PURPOSE] [--line LINE] [--tags a,b]
                  [--method METHOD] [--network tcp|udp] [--obfs salamander|none] [--masquerade URL]
                  传输（VLESS/VMess/Trojan/SS）：[--transport raw|ws|grpc|httpupgrade|xhttp|kcp|hysteria]
-                 [--security none|tls|reality] [--host H] [--service-name N] [--xhttp-mode MODE]
+                 [--security none|tls|reality] [--cloudflare] [--host H] [--service-name N] [--xhttp-mode MODE]
                  [--tls-server-name SNI] [--fingerprint FP] [--alpn a,b] [--pinned-cert-sha256 HEX[,HEX]]
                  [--verify-name NAME[,NAME]] [--handshake-server DOMAIN] [--handshake-port N]
                  VLESS：[--flow FLOW] [--vless-auth x25519|mlkem768|none [--vless-auth-mode native|xorpub|random] | --vless-encryption E --vless-decryption D] [--packet-encoding xudp|packetaddr|none]
@@ -173,6 +173,7 @@ sb_help_full() {
   xm tunnel auto <NODE_ID> <DOMAIN> [CLIENT_ADDRESS]   用已保存的 Cloudflare API Token 自动建隧道和 DNS
   xm tunnel fixed <NODE_ID> <DOMAIN> [TOKEN] [CLIENT_ADDRESS]
   xm tunnel quick <NODE_ID>
+  xm tunnel nodes [--json]            能走隧道的节点
   xm tunnel refresh|set-token|status [--json]|stop
 
   xm settings show|refresh-ip|address <auto|HOST>
@@ -527,6 +528,7 @@ main() {
         auto) tunnel_setup_auto "${3:?缺少节点 ID}" "${4:?缺少域名}" "${5:-}" ;;
         fixed) tunnel_setup_fixed "${3:?缺少节点 ID}" "${4:?缺少域名}" "${5:-}" "${6:-}" ;;
         quick) tunnel_setup_quick "${3:?缺少节点 ID}" ;;
+        nodes) if [[ ${3:-} == --json || ${SBM_OUTPUT_JSON:-0} == 1 ]]; then tunnel_nodes_json; else tunnel_nodes_json | jq -r '.[]|"\(.id)  \(.name)  \(.protocol)"'; fi ;;
         refresh) tunnel_refresh_quick ;;
         refresh-auto) tunnel_refresh_auto ;;
         set-token) tunnel_set_token "${3:-}" ;;

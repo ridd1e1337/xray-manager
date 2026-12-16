@@ -232,7 +232,7 @@ state_validate_schema() {
       type == "object"
       and (.id | string and test("^[a-z0-9][a-z0-9._-]{0,47}$"))
       and (.name | nonempty and (explode | all(.[]; . >= 32 and . != 127)))
-      and (.protocol | IN("vmess-ws-cf", "vless-ws-cf", "vless-xhttp-cf", "vmess", "shadowsocks", "hysteria2", "trojan", "vless", "socks", "http", "mixed", "tunnel", "wireguard", "masque"))
+      and (.protocol | IN("vmess-ws-cf", "vless-ws-cf", "vmess", "shadowsocks", "hysteria2", "trojan", "vless", "socks", "http", "mixed", "tunnel", "wireguard", "masque"))
       and (.enabled | type == "boolean")
       and (.listen | nonempty)
       and (.port | port)

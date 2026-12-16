@@ -7,7 +7,7 @@ node_transport_kinds() {
   local node=$1 protocol network
   protocol=$(jq -r '.protocol' <<<"$node")
   case "$protocol" in
-    vmess-ws-cf|vless-ws-cf|vless-xhttp-cf|http|socks|mixed) printf 'tcp\n' ;;
+    vmess-ws-cf|vless-ws-cf|http|socks|mixed) printf 'tcp\n' ;;
     wireguard|masque) printf 'udp\n' ;;
     tunnel) case "$(jq -r '.network' <<<"$node")" in tcp) printf 'tcp\n';; udp) printf 'udp\n';; *) printf 'tcp\nudp\n';; esac ;;
     vless|vmess|trojan) vless_node_listener_kinds "$node" ;;
@@ -27,7 +27,7 @@ SBM_JQ_NODE_KINDS='
       | if .=="tcp" or .=="" then "raw" elif .=="websocket" then "ws" elif .=="splithttp" then "xhttp" elif .=="mkcp" then "kcp" else . end);
     def security: if .security!=null then .security elif .protocol=="trojan" then "tls" else "none" end;
     def kinds:
-      if .protocol|IN("vmess-ws-cf","vless-ws-cf","vless-xhttp-cf","http","socks","mixed") then ["tcp"]
+      if .protocol|IN("vmess-ws-cf","vless-ws-cf","http","socks","mixed") then ["tcp"]
       elif .protocol|IN("wireguard","masque","hysteria2") then ["udp"]
       elif .protocol=="tunnel" or .protocol=="shadowsocks" then
         ((.network // "tcp") | if .=="tcp" then ["tcp"] elif .=="udp" then ["udp"] else ["tcp","udp"] end)
@@ -87,7 +87,7 @@ validate_state_semantics() {
     ( .nodes[]? | . as $n |
       (if (.id|test("^[a-z0-9][a-z0-9._-]{0,47}$")|not) then ["E","节点 ID 不规范：\(.id)"]|tab else empty end),
       (if (.port|type)!="number" or .port<1 or .port>65535 then ["E","节点 \(.id) 的端口无效：\(.port)"]|tab else empty end),
-      (if (.protocol|IN("vmess-ws-cf","vless-ws-cf","vless-xhttp-cf","vmess","shadowsocks","hysteria2","trojan","vless","socks","http","mixed","tunnel","wireguard","masque")|not)
+      (if (.protocol|IN("vmess-ws-cf","vless-ws-cf","vmess","shadowsocks","hysteria2","trojan","vless","socks","http","mixed","tunnel","wireguard","masque")|not)
         then ["E","节点 \(.id) 使用未知协议：\(.protocol)"]|tab else empty end),
       ([.users[]?.id] | if length != (unique|length) then ["E","节点 \($n.id) 存在重复用户 ID。"]|tab else empty end),
       ( select(.enabled==true) |

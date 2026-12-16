@@ -3,6 +3,14 @@
 # Core-specific part of node.sh (which loads this file); what is shared with
 # sb-manager is in node.sh.
 
+# Nodes a Cloudflare Tunnel can point at (see lib/tunnel.sh): the Cloudflare
+# node types, and a VLESS node added with --cloudflare.
+tunnel_node_supported() {
+  local node=$1
+  [[ $(jq -r '.protocol' <<<"$node") != *-cf ]] || return 0
+  [[ $(jq -r '.cloudflare // false' <<<"$node") == true ]]
+}
+
 node_protocol_label() {
   case "$1" in
     vmess) printf 'VMess' ;;
@@ -11,7 +19,6 @@ node_protocol_label() {
     masque) printf 'MASQUE' ;;
     vmess-ws-cf) printf 'VMess-WS-CF' ;;
     vless-ws-cf) printf 'VLESS-WS-CF' ;;
-    vless-xhttp-cf) printf 'VLESS-XHTTP-CF' ;;
     shadowsocks) printf 'Shadowsocks' ;;
     hysteria2) printf 'Hysteria2' ;;
     trojan) printf 'Trojan' ;;
@@ -100,7 +107,7 @@ _node_add() {
   local type=$1; shift
   local cred_uuid='' cred_password='' cred_short_id=''
   local id='' name='' port='' domain='' address='' address_supplied=0 address_source=auto path='' method='2022-blake3-aes-256-gcm' network='tcp' mux=true enabled=true obfs='' masquerade='' security='tls' flow='auto' handshake_server='' handshake_port=443 outbound_json='{}' xray_inbound_json='{}' xray_outbound_json='{}'
-  local substore_sync=on remark='' region='' purpose='' line='' tags='' proxy_listen='127.0.0.1' proxy_listen_supplied=0 vless_preview='' vless_network='' vless_listen='::'
+  local cloudflare=0 substore_sync=on remark='' region='' purpose='' line='' tags='' proxy_listen='127.0.0.1' proxy_listen_supplied=0 vless_preview='' vless_network='' vless_listen='::'
   local -a vless_options=() native_flags=()
   local security_supplied=0 tunnel_target='' follow_redirect=false wg_subnet='' wg_mtu=1420 public_port=''
   while (($#)); do
@@ -114,6 +121,7 @@ _node_add() {
       --obfs) obfs=${2:?}; shift 2;; --masquerade) masquerade=${2:?}; shift 2;; --disabled) enabled=false; shift;;
       --obfs-host|--obfs-min-packet-size|--obfs-max-packet-size|--disable-chrome-parrot|--enable-chrome-parrot|--bbr-profile|--brutal-debug|--no-brutal-debug|--congestion-control|--strict-mode|--wildcard-sni|--quic|--snell-version|--snell-mode|--realm-id|--realm-ip-version|--realm-port-mapping|--no-realm-port-mapping|--clear-realm|--sing-box-inbound-json|--inbound-json) usage_die "$1 是 sing-box 专属参数，xray-manager 不支持；请使用 sb-manager（Xray 入站扩展用 --xray-inbound-json）。";;
       --security) security=${2:?}; security_supplied=1; shift 2;;
+      --cloudflare) cloudflare=1; shift;;
       --target) tunnel_target=${2:?}; shift 2;; --follow-redirect) follow_redirect=true; shift;;
       --subnet) wg_subnet=${2:?}; shift 2;; --mtu) wg_mtu=${2:?}; shift 2;;
       --udp-idle-timeout|--quic-congestion|--quic-idle-timeout|--quic-keepalive|--allow-transparent|--port-map)
@@ -135,6 +143,16 @@ _node_add() {
     esac
   done
   domain=${domain%.}; domain=${domain,,}
+  if [[ "$cloudflare" == 1 ]]; then
+    # Behind Cloudflare (Tunnel or CDN): plain inbound on loopback, Cloudflare
+    # does TLS on 443. The hostname may come later from `tunnel auto`.
+    [[ "$type" == vless ]] || usage_die '--cloudflare 仅用于 VLESS；VMess 请用 vmess-ws-cf。'
+    [[ "$security_supplied" != 1 || "$security" == none ]] || die '经 Cloudflare 的节点安全层必须是「无」：TLS 由 Cloudflare 提供。'
+    [[ -z "$domain" ]] || validate_domain "$domain" || die '无效域名。'
+    security=none; vless_options+=(--security none); proxy_listen=127.0.0.1; proxy_listen_supplied=1
+    [[ -n "$address" ]] || address=$domain
+    port=${port:-$(node_choose_port tcp)}
+  fi
   if [[ "$SBM_SKIP_INIT" != 1 ]] && ! command_exists ss && declare -F dependency_require_feature >/dev/null 2>&1; then
     dependency_require_feature probe || die '节点端口探测需要 iproute2/ss；请运行 xm deps install probe。'
   fi
@@ -170,12 +188,12 @@ _node_add() {
       name=${name:-VMess}; address=${address:-${default_address:-${domain:-}}}
       secret=$(jq -n --arg uuid "$(random_uuid)" '{uuid:$uuid}')
       ;;
-    vless-ws-cf|vless-xhttp-cf)
-      protocol=$type; base=vless-cf; transport=tcp
+    vless-ws-cf)
+      protocol=vless-ws-cf; base=vless-cf; transport=tcp
       [[ -n "$port" ]] || port=$(node_choose_port tcp)
       [[ -n "$path" ]] || path="/$(random_hex 16)-vl"
       path=$(normalize_ws_path "$path")
-      if [[ -z "$name" ]]; then name='VLESS WS Cloudflare'; [[ "$type" != vless-xhttp-cf ]] || name='VLESS XHTTP Cloudflare'; fi
+      [[ -n "$name" ]] || name='VLESS WS Cloudflare'
       [[ -n "$address" ]] || address=$domain
       secret=$(jq -n --arg uuid "$(random_uuid)" '{uuid:$uuid}')
       ;;
@@ -221,7 +239,11 @@ _node_add() {
         domain=$(jq -r '.xray.inbound.streamSettings.realitySettings.serverNames[0] // "www.apple.com"' <<<"$vless_preview")
       fi
       [[ "$security" == none ]] || { validate_domain "$domain" || die 'VLESS TLS/Reality 需要有效域名。'; }
-      name=${name:-VLESS}; address=${address:-${default_address:-$domain}}
+      if [[ "$cloudflare" == 1 ]]; then
+        case "$vless_network" in ws|xhttp|httpupgrade) ;; *) die '经 Cloudflare 的节点传输只能是 WebSocket、XHTTP 或 HTTPUpgrade。';; esac
+        name=${name:-VLESS Cloudflare}
+      fi
+      name=${name:-VLESS}; [[ "$cloudflare" == 1 ]] || address=${address:-${default_address:-$domain}}
       case "$flow" in ''|xtls-rprx-vision) ;; *) die 'VLESS flow 仅支持 xtls-rprx-vision 或空值。';; esac
       if [[ "$security" == reality ]]; then
         if [[ -z "$handshake_server" ]] && jq -e '.xray.inbound.streamSettings.realitySettings.target // .xray.inbound.streamSettings.realitySettings.dest' <<<"$vless_preview" >/dev/null; then handshake_server=$domain; fi
@@ -312,7 +334,7 @@ _node_add() {
       node=$(jq -n --arg id "$id" --arg name "$name" --argjson port "$port" --arg domain "$domain" --arg address "$address" --arg security "$security" --arg now "$created_at" --argjson enabled "$enabled" \
         '{id:$id,name:$name,protocol:"vmess",enabled:$enabled,listen:"::",port:$port,domain:$domain,server_address:$address,security:$security,created_at:$now,users:[{id:"default",name:$name,enabled:true,created_at:$now}]}')
       ;;
-    vmess-ws-cf|vless-ws-cf|vless-xhttp-cf)
+    vmess-ws-cf|vless-ws-cf)
       node=$(jq -n --arg protocol "$protocol" --arg id "$id" --arg name "$name" --argjson port "$port" --arg path "$path" --arg domain "$domain" --arg address "$address" --arg now "$created_at" --argjson enabled "$enabled" \
         '{id:$id,name:$name,protocol:$protocol,enabled:$enabled,listen:"127.0.0.1",port:$port,ws_path:$path,domain:$domain,client_address:$address,created_at:$now,users:[{id:"default",name:$name,enabled:true,created_at:$now}]}')
       ;;
@@ -330,6 +352,7 @@ _node_add() {
       ;;
     vless)
       node=$(jq -n --arg id "$id" --arg name "$name" --argjson port "$port" --arg domain "$domain" --arg address "$address" --arg security "$security" --arg flow "$flow" --arg hs "$handshake_server" --argjson hp "$handshake_port" --arg now "$created_at" --argjson enabled "$enabled" --arg listen "$vless_listen" '{id:$id,name:$name,protocol:"vless",enabled:$enabled,listen:$listen,port:$port,domain:$domain,server_address:$address,security:$security,flow:(if $flow=="" then null else $flow end),handshake_server:(if $hs=="" then null else $hs end),handshake_port:$hp,created_at:$now,users:[{id:"default",name:$name,enabled:true,created_at:$now}]}')
+      [[ "$cloudflare" != 1 ]] || node=$(jq '.cloudflare=true' <<<"$node")
       ;;
     masque)
       node=$(jq -n --arg id "$id" --arg name "$name" --argjson port "$port" --arg domain "$domain" --arg address "$address" --arg subnet "$wg_subnet" --argjson mtu "$wg_mtu" --arg now "$created_at" --argjson enabled "$enabled" \
@@ -433,7 +456,7 @@ _node_rotate() {
   state_user_exists "$id" "$user_id" || die "用户不存在：$id/$user_id"
   protocol=$(jq -r '.protocol' <<<"$node"); path=$(state_user_secret_path "$id" "$user_id"); backup=$(mktemp "$SBM_RUN/secret.backup.XXXXXX"); cp -a "$path" "$backup"
   case "$protocol" in
-    vmess|vmess-ws-cf|vless-ws-cf|vless-xhttp-cf) new=$(jq -n --arg uuid "$(random_uuid)" '{uuid:$uuid}') ;;
+    vmess|vmess-ws-cf|vless-ws-cf) new=$(jq -n --arg uuid "$(random_uuid)" '{uuid:$uuid}') ;;
     shadowsocks) new=$(jq -n --arg password "$(ss2022_key "$(jq -r '.method' <<<"$node")")" '{password:$password}') ;;
     hysteria2)
       new=$(jq -n --arg password "$(random_password 24)" '{password:$password}') ;;
@@ -564,7 +587,7 @@ node_user_generate_secret() {
   local node=$1 user_id=${2:-default} protocol
   protocol=$(jq -r '.protocol' <<<"$node")
   case "$protocol" in
-    vmess|vmess-ws-cf|vless-ws-cf|vless-xhttp-cf) jq -n --arg uuid "$(random_uuid)" '{uuid:$uuid}' ;;
+    vmess|vmess-ws-cf|vless-ws-cf) jq -n --arg uuid "$(random_uuid)" '{uuid:$uuid}' ;;
     masque) jq -n --arg pass "$(random_password 24)" '{password:$pass}' ;;
     wireguard) jq --arg address "$(wireguard_next_address "$node")" '. + {address:$address}' <<<"$(wireguard_keypair)" ;;
     shadowsocks) jq -n --arg password "$(ss2022_key "$(jq -r '.method' <<<"$node")")" '{password:$password}' ;;
