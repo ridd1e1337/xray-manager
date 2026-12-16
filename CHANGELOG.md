@@ -4,6 +4,10 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.78
+
+- `xm tunnel auto` 和 `xm tunnel quick` 在本机还没有 cloudflared 时自动安装，不再要求先运行 `xm cloudflared install`。
+
 ## 0.1.0-alpha.77
 
 - 经 Cloudflare 的 VLESS 节点：FinalMask 的 TCP 伪装只允许分片（fragment），其他类型（如 Sudoku）过不了 Cloudflare，保存时直接报错。
