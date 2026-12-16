@@ -174,6 +174,7 @@ sb_help_full() {
   xm tunnel fixed <NODE_ID> <DOMAIN> [TOKEN] [CLIENT_ADDRESS]
   xm tunnel quick <NODE_ID>
   xm tunnel nodes [--json]            能走隧道的节点
+  xm tunnel preferred DOMAIN|IPv4|off
   xm tunnel refresh|set-token|status [--json]|stop
 
   xm settings show|refresh-ip|address <auto|HOST>
@@ -531,6 +532,7 @@ main() {
         nodes) if [[ ${3:-} == --json || ${SBM_OUTPUT_JSON:-0} == 1 ]]; then tunnel_nodes_json; else tunnel_nodes_json | jq -r '.[]|"\(.id)  \(.name)  \(.protocol)"'; fi ;;
         refresh) tunnel_refresh_quick ;;
         refresh-auto) tunnel_refresh_auto ;;
+        preferred) tunnel_preferred "${3:?缺少地址或 off}" "${4:-}" ;;
         set-token) tunnel_set_token "${3:-}" ;;
         status) tunnel_status "$([[ ${3:-} == --json || ${SBM_OUTPUT_JSON:-0} == 1 ]] && echo 1 || echo 0)" ;;
         stop) tunnel_stop ;;

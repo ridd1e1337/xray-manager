@@ -13,7 +13,7 @@ Simplified example:
 ```json
 {
   "schema_version": 2,
-  "manager_version": "0.1.0-alpha.79",
+  "manager_version": "0.1.0-alpha.80",
   "settings": {
     "log_level": "warn",
     "default_server_address": "",
@@ -193,3 +193,6 @@ bundle regenerated after changes. Per-user subscriptions return
 
 Existing v1 installations migrate once, before rendering, with a pre-migration
 snapshot. Future changes must use explicit one-way migrations.
+
+可选顶层字段 `cf_preferred` 为 CF 节点导出时的默认域名或 IPv4，不改节点原地址。
+面板通过 tunnel preferred ADDRESS|off --panel 单独维护 cf_panel，status --json 的 summary.cf_preferred 报告这一覆盖值，解除时恢复本地默认值。

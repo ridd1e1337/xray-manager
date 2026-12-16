@@ -4,6 +4,10 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.80
+
+- CF 穿透节点支持统一优选入口，保留手动地址，变更后自动同步订阅。
+
 ## 0.1.0-alpha.79
 
 - 修复：`xm node add vless --cloudflare --domain D` 的分享链接连接地址是本机 IP 而不是域名；隧道写入的域名也不再会被公网 IP 自动更新覆盖。
