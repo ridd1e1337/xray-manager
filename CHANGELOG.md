@@ -4,6 +4,10 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.77
+
+- 经 Cloudflare 的 VLESS 节点：FinalMask 的 TCP 伪装只允许分片（fragment），其他类型（如 Sudoku）过不了 Cloudflare，保存时直接报错。
+
 ## 0.1.0-alpha.76
 
 - 经 Cloudflare 的 VLESS 节点默认启用 VLESS 加密（ML-KEM-768），Cloudflare 解开 TLS 后看到的仍是密文；`--vless-auth none` 可关闭，`--vless-auth x25519` 换算法。路径未指定或为 `/` 时改为随机路径。

@@ -363,6 +363,10 @@ vless_profile_validate() (
     [[ $(jq -r '.security // "none"' <<<"$node") == none ]] || { log_error '经 Cloudflare 的节点安全层必须是「无」：TLS 由 Cloudflare 提供。'; return 1; }
     case "$(vless_node_network "$node")" in ws|xhttp|httpupgrade) ;; *) log_error '经 Cloudflare 的节点传输只能是 WebSocket、XHTTP 或 HTTPUpgrade。'; return 1;; esac
     case "$(jq -r '.listen // ""' <<<"$node")" in 127.0.0.1|::1) ;; *) log_error '经 Cloudflare 的节点只在本机监听。'; return 1;; esac
+    # Cloudflare re-originates the connection, so only a mask that needs no
+    # peer (fragment, applied by the client towards Cloudflare) survives.
+    jq -e '[.xray.inbound.streamSettings.finalmask.tcp[]?, .xray.outbound.streamSettings.finalmask.tcp[]? | .type] | all(. == "fragment")' <<<"$node" >/dev/null \
+      || { log_error '经 Cloudflare 的节点 TCP 伪装只能用分片（fragment）：其他伪装需要两端直连，过不了 Cloudflare。'; return 1; }
   fi
   id=$(jq -r '.id' <<<"$node") || return 1
   credential=$(node_enabled_credentials "$node" | jq -c '.[0] // empty') || return 1
