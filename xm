@@ -169,6 +169,7 @@ sb_help_full() {
   xm substore source add NAME URL [COLLECTION]|list [--json]|remove NAME|check NAME
   xm tunnel managed UUID CREDENTIALS_JSON
   xm tunnel route list|add ID DOMAIN LOCAL_URL [PATH_REGEX]|remove ID
+  xm tunnel auto <NODE_ID> <DOMAIN> [CLIENT_ADDRESS]   用已保存的 Cloudflare API Token 自动建隧道和 DNS
   xm tunnel fixed <NODE_ID> <DOMAIN> [TOKEN] [CLIENT_ADDRESS]
   xm tunnel quick <NODE_ID>
   xm tunnel refresh|set-token|status [--json]|stop
@@ -522,6 +523,7 @@ main() {
       if [[ ${2:-} == managed || ${2:-} == route ]]; then shift; tunnel_routes_cli "$@"; return $?; fi
       local action=${2:-status}
       case "$action" in
+        auto) tunnel_setup_auto "${3:?缺少节点 ID}" "${4:?缺少域名}" "${5:-}" ;;
         fixed) tunnel_setup_fixed "${3:?缺少节点 ID}" "${4:?缺少域名}" "${5:-}" "${6:-}" ;;
         quick) tunnel_setup_quick "${3:?缺少节点 ID}" ;;
         refresh) tunnel_refresh_quick ;;
