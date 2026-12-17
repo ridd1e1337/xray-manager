@@ -20,14 +20,23 @@ tunnel_node_origin_h2() {
 # Ready-made nodes for `tunnel new` (lib/tunnel.sh). VLESS presets carry
 # VLESS Encryption unless they say otherwise.
 tunnel_presets_json() {
-  jq -cn '[{id:"vless-xhttp",name:"VLESS + XHTTP（推荐，带加密）"},
+  jq -cn '[{id:"vless-xhttp",name:"VLESS + XHTTP（推荐，带加密和请求混淆）"},
     {id:"vless-ws",name:"VLESS + WebSocket（带加密）"},
     {id:"vless-ws-plain",name:"VLESS + WebSocket（不加密，sing-box 客户端可用）"},
     {id:"vmess-ws",name:"VMess + WebSocket"}]'
 }
+# XHTTP settings that keep every request on one fixed path: session id,
+# sequence number and padding travel as cookies under names drawn per node,
+# so two nodes do not share a request shape.
+tunnel_xhttp_obfs_json() {
+  local -a s=(sid session sess _s uid) q=(n i idx seq p) t=(_tk _t cid rid _u)
+  jq -cn --arg s "${s[RANDOM % ${#s[@]}]}" --arg q "${q[RANDOM % ${#q[@]}]}" --arg t "${t[RANDOM % ${#t[@]}]}" \
+    '{xPaddingObfsMode:true,xPaddingPlacement:"cookie",xPaddingKey:$t,xPaddingMethod:"tokenish",
+      sessionIDPlacement:"cookie",sessionIDKey:$s,seqPlacement:"cookie",seqKey:$q}'
+}
 tunnel_preset_args() {
   case "$1" in
-    vless-xhttp) printf '%s\n' vless --transport xhttp --cloudflare;;
+    vless-xhttp) printf '%s\n' vless --transport xhttp --cloudflare --transport-json "$(tunnel_xhttp_obfs_json)";;
     vless-ws) printf '%s\n' vless --transport ws --cloudflare;;
     vless-ws-plain) printf '%s\n' vless --transport ws --cloudflare --vless-auth none;;
     vmess-ws) printf '%s\n' vmess-ws-cf;;

@@ -74,12 +74,13 @@ vless_pq_public() {
       [[ "$seed" =~ ^[A-Za-z0-9_-]{86}$ ]] || return 1
       output=$("$SBM_XRAY_BIN" mlkem768 -i "$seed" 2>/dev/null) || return 1
       value=$(awk -F': *' '$1=="Client" {print $2; exit}' <<<"$output") || return 1
-      [[ "$value" =~ ^[A-Za-z0-9_-]{1579}$ ]] || return 1;;
+      # musl caps a regex repeat count at 255, so check the length apart.
+      [[ ${#value} == 1579 && "$value" =~ ^[A-Za-z0-9_-]+$ ]] || return 1;;
     mldsa65)
       [[ "$seed" =~ ^[A-Za-z0-9_-]{43}$ ]] || return 1
       output=$("$SBM_XRAY_BIN" mldsa65 -i "$seed" 2>/dev/null) || return 1
       value=$(awk -F': *' '$1=="Verify" {print $2; exit}' <<<"$output") || return 1
-      [[ "$value" =~ ^[A-Za-z0-9_-]{2603}$ ]] || return 1;;
+      [[ ${#value} == 2603 && "$value" =~ ^[A-Za-z0-9_-]+$ ]] || return 1;;
     *) return 1;;
   esac
   printf '%s\n' "$value"

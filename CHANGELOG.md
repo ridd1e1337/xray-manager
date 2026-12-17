@@ -4,6 +4,11 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.87
+
+- 一键搭建的「VLESS + XHTTP」节点默认带请求混淆：会话 ID、序号和填充都放进 Cookie，键名每个节点随机，请求路径固定不变。
+- 修复：Alpine 上添加带 VLESS 加密（ML-KEM-768）的节点失败。
+
 ## 0.1.0-alpha.86
 
 - 文档与面板说明：ECH 开启后 Surge 的订阅里不会有该节点；实测结果写进 docs/CLOUDFLARE_TUNNEL.md。
