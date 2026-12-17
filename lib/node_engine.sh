@@ -132,7 +132,7 @@ _node_add() {
   if [[ "$type" == vless-ws-cf ]]; then type=vless; set -- --transport ws --cloudflare "$@"; fi
   local cred_uuid='' cred_password='' cred_short_id=''
   local id='' name='' port='' domain='' address='' address_supplied=0 address_source=auto path='' method='2022-blake3-aes-256-gcm' network='tcp' mux=true enabled=true obfs='' masquerade='' security='tls' flow='auto' handshake_server='' handshake_port=443 outbound_json='{}' xray_inbound_json='{}' xray_outbound_json='{}'
-  local cloudflare=0 substore_sync=on remark='' region='' purpose='' line='' tags='' proxy_listen='127.0.0.1' proxy_listen_supplied=0 vless_preview='' vless_network='' vless_listen='::'
+  local cloudflare=0 cloudflare_ech=off substore_sync=on remark='' region='' purpose='' line='' tags='' proxy_listen='127.0.0.1' proxy_listen_supplied=0 vless_preview='' vless_network='' vless_listen='::'
   local -a vless_options=() native_flags=()
   local security_supplied=0 tunnel_target='' follow_redirect=false wg_subnet='' wg_mtu=1420 public_port=''
   while (($#)); do
@@ -147,6 +147,7 @@ _node_add() {
       --obfs-host|--obfs-min-packet-size|--obfs-max-packet-size|--disable-chrome-parrot|--enable-chrome-parrot|--bbr-profile|--brutal-debug|--no-brutal-debug|--congestion-control|--strict-mode|--wildcard-sni|--quic|--snell-version|--snell-mode|--realm-id|--realm-ip-version|--realm-port-mapping|--no-realm-port-mapping|--clear-realm|--sing-box-inbound-json|--inbound-json) usage_die "$1 是 sing-box 专属参数，xray-manager 不支持；请使用 sb-manager（Xray 入站扩展用 --xray-inbound-json）。";;
       --security) security=${2:?}; security_supplied=1; shift 2;;
       --cloudflare) cloudflare=1; shift;;
+      --cloudflare-ech) cloudflare_ech=${2:?}; [[ "$cloudflare_ech" == on || "$cloudflare_ech" == off ]] || die '--cloudflare-ech 只接受 on 或 off'; shift 2;;
       --target) tunnel_target=${2:?}; shift 2;; --follow-redirect) follow_redirect=true; shift;;
       --subnet) wg_subnet=${2:?}; shift 2;; --mtu) wg_mtu=${2:?}; shift 2;;
       --udp-idle-timeout|--quic-congestion|--quic-idle-timeout|--quic-keepalive|--allow-transparent|--port-map)
@@ -168,6 +169,7 @@ _node_add() {
     esac
   done
   domain=${domain%.}; domain=${domain,,}
+  [[ "$cloudflare_ech" != on || "$cloudflare" == 1 ]] || usage_die '--cloudflare-ech 只用于经 Cloudflare 的节点（--cloudflare）。'
   if [[ "$cloudflare" == 1 ]]; then
     # Behind Cloudflare (Tunnel or CDN): plain inbound on loopback, Cloudflare
     # does TLS on 443. The hostname may come later from `tunnel auto`.
@@ -387,7 +389,7 @@ _node_add() {
       ;;
     vless)
       node=$(jq -n --arg id "$id" --arg name "$name" --argjson port "$port" --arg domain "$domain" --arg address "$address" --arg security "$security" --arg flow "$flow" --arg hs "$handshake_server" --argjson hp "$handshake_port" --arg now "$created_at" --argjson enabled "$enabled" --arg listen "$vless_listen" '{id:$id,name:$name,protocol:"vless",enabled:$enabled,listen:$listen,port:$port,domain:$domain,server_address:$address,security:$security,flow:(if $flow=="" then null else $flow end),handshake_server:(if $hs=="" then null else $hs end),handshake_port:$hp,created_at:$now,users:[{id:"default",name:$name,enabled:true,created_at:$now}]}')
-      [[ "$cloudflare" != 1 ]] || node=$(jq '.cloudflare=true' <<<"$node")
+      [[ "$cloudflare" != 1 ]] || node=$(jq --arg ech "$cloudflare_ech" '.cloudflare=true | if $ech=="on" then .cloudflare_ech="on" else . end' <<<"$node")
       ;;
     masque)
       node=$(jq -n --arg id "$id" --arg name "$name" --argjson port "$port" --arg domain "$domain" --arg address "$address" --arg subnet "$wg_subnet" --argjson mtu "$wg_mtu" --arg now "$created_at" --argjson enabled "$enabled" \
@@ -587,7 +589,7 @@ node_set() {
   if xray_stream_protocol "$(jq -r '.protocol // ""' <<<"$node")"; then
     local arg
     for arg in "$@"; do
-      case "$arg" in --transport|--security|--flow|--path|--host|--service-name|--xhttp-mode|--tls-server-name|--fingerprint|--alpn|--allow-insecure|--pinned-cert-sha256|--verify-name|--packet-encoding|--vless-encryption|--vless-decryption|--vless-auth|--vless-auth-mode|--reality-mldsa65|--ech|--transport-json|--tls-json|--sockopt-json|--fallbacks|--fallback-dest|--sniffing|--sniff-dest|--tcp-fast-open|--accept-proxy-protocol|--xray-inbound-json|--xray-outbound-json|--xray-inbound-patch|--xray-outbound-patch)
+      case "$arg" in --transport|--security|--flow|--path|--host|--service-name|--xhttp-mode|--tls-server-name|--fingerprint|--alpn|--allow-insecure|--pinned-cert-sha256|--verify-name|--packet-encoding|--vless-encryption|--vless-decryption|--vless-auth|--vless-auth-mode|--reality-mldsa65|--ech|--cloudflare-ech|--transport-json|--tls-json|--sockopt-json|--fallbacks|--fallback-dest|--sniffing|--sniff-dest|--tcp-fast-open|--accept-proxy-protocol|--xray-inbound-json|--xray-outbound-json|--xray-inbound-patch|--xray-outbound-patch)
         node_vless_configure "$id" "$@"; return $?;; esac
     done
   fi

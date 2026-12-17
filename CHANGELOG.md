@@ -4,6 +4,10 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.85
+
+- 新增：经 Cloudflare 的节点可以开 ECH（`--cloudflare-ech on`，面板「隐藏域名（ECH）」），客户端握手时只露出 cloudflare-ech.com，不露出自己的域名。分享链接、Xray、mihomo、sing-box 导出都会带上。
+
 ## 0.1.0-alpha.84
 
 - 修复：删除或停用机器上最后一个节点后，中心 Sub-Store 的来源没有被清空，订阅里留下一个已经不存在的节点。

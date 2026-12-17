@@ -93,7 +93,7 @@ sb_help_full() {
                  [--remark TEXT] [--region REGION] [--purpose PURPOSE] [--line LINE] [--tags a,b]
                  [--method METHOD] [--network tcp|udp] [--obfs salamander|none] [--masquerade URL]
                  传输（VLESS/VMess/Trojan/SS）：[--transport raw|ws|grpc|httpupgrade|xhttp|kcp|hysteria]
-                 [--security none|tls|reality] [--cloudflare] [--host H] [--service-name N] [--xhttp-mode MODE]
+                 [--security none|tls|reality] [--cloudflare] [--cloudflare-ech on|off] [--host H] [--service-name N] [--xhttp-mode MODE]
                  [--tls-server-name SNI] [--fingerprint FP] [--alpn a,b] [--pinned-cert-sha256 HEX[,HEX]]
                  [--verify-name NAME[,NAME]] [--handshake-server DOMAIN] [--handshake-port N]
                  VLESS：[--flow FLOW] [--vless-auth x25519|mlkem768|none [--vless-auth-mode native|xorpub|random] | --vless-encryption E --vless-decryption D] [--packet-encoding xudp|packetaddr|none]

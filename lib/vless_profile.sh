@@ -333,7 +333,10 @@ _vless_xray_client_outbound() {
   # A node behind Cloudflare (.cloudflare, Tunnel or CDN): the client connects
   # to the hostname on 443 with TLS; every other transport setting stays as
   # configured. XHTTP "auto" becomes packet-up, the mode that survives a proxy
-  # that buffers uploads. Without a hostname yet, a placeholder keeps the
+  # that buffers uploads. With .cloudflare_ech the client hides the hostname
+  # in ECH: Cloudflare publishes one key set for every zone under
+  # cloudflare-ech.com and rotates it, so the client looks it up over DoH (a
+  # resolver reachable from inside China). Without a hostname yet, a placeholder keeps the
   # profile checkable; exports refuse it (protocol_vless_export_value).
   client=$(jq --argjson node "$node" '
     if ($node.cloudflare // false)!=true then . else
@@ -341,7 +344,8 @@ _vless_xray_client_outbound() {
       | (if ($node.server_address // "")=="" then $d else $node.server_address end) as $a
       | (if .settings.vnext!=null then .settings.vnext[0] |= (.address=$a | .port=443) else .settings.servers[0] |= (.address=$a | .port=443) end)
       | .streamSettings.security="tls"
-      | .streamSettings.tlsSettings=({serverName:$d,fingerprint:"chrome"} + (if (.streamSettings.network|IN("ws","httpupgrade")) then {alpn:["http/1.1"]} else {} end))
+      | .streamSettings.tlsSettings=({serverName:$d,fingerprint:"chrome"} + (if (.streamSettings.network|IN("ws","httpupgrade")) then {alpn:["http/1.1"]} else {} end)
+          + (if ($node.cloudflare_ech // "")=="on" then {echConfigList:"cloudflare-ech.com+https://223.5.5.5/dns-query"} else {} end))
       | if .streamSettings.network=="ws" then .streamSettings.wsSettings=((.streamSettings.wsSettings // {}) + {host:$d})
         elif .streamSettings.network=="httpupgrade" then .streamSettings.httpupgradeSettings=((.streamSettings.httpupgradeSettings // {}) + {host:$d})
         elif .streamSettings.network=="xhttp" then .streamSettings.xhttpSettings=((.streamSettings.xhttpSettings // {}) + {host:$d}

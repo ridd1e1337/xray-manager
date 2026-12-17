@@ -3794,6 +3794,31 @@
    "from": "cloudflare",
    "edit": "no",
    "note": "节点只在本机监听，TLS 由 Cloudflare 提供，并默认启用 VLESS 加密（ML-KEM-768），Cloudflare 看不到内容；添加后到「Cloudflare Tunnel」里一键建隧道。XHTTP 的 stream-up / stream-one 模式需要先在 Cloudflare 该域名的「网络 → gRPC」打开。"
+  },
+  "cloudflare_ech": {
+   "label": "隐藏域名（ECH）",
+   "kind": "radio",
+   "group": "security",
+   "flag": "--cloudflare-ech",
+   "when": {
+    "cloudflare": [
+     "1"
+    ]
+   },
+   "from": "cloudflare_ech",
+   "required": true,
+   "value": "off",
+   "options": [
+    {
+     "value": "off",
+     "label": "关闭"
+    },
+    {
+     "value": "on",
+     "label": "开启"
+    }
+   ],
+   "note": "开启后外面只能看到 cloudflare-ech.com，看不到你的域名。Xray、mihomo 内核的客户端可用；Surge 和 sing-box 客户端收不到这个节点。"
   }
  },
  "protocols": [
@@ -3912,6 +3937,7 @@
      ]
     },
     "cloudflare",
+    "cloudflare_ech",
     {
      "key": "domain",
      "when": {

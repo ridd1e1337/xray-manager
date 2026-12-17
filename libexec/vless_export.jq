@@ -120,11 +120,15 @@ def uri($c):
     if $c.network!="raw" or $c.security!="none" then unsupported("Shadowsocks 分享链接只能表达 RAW 且无 TLS 的配置；请使用原生 Xray JSON") else
     "ss://"+(($c.method+":"+$c.password)|@base64|gsub("=+$";""))+"@"+hostport($c)+"#"+($name|@uri) end
   else unsupported("未知协议") end;
+# Xray echConfigList: a base64 ECHConfigList, or "[name+]resolver" to look it up.
+def ech_parts: if (. // "")=="" then null elif test("^[^+]+\\+") then {name:(split("+")[0])} elif test("://") then {} else {config:.} end;
 def singbox_tls($c):
   if $c.security=="none" then {} elif $c.security=="tls" then
-    ($c.stream.tlsSettings // {} | only(["serverName","fingerprint","alpn","allowInsecure","minVersion","maxVersion","cipherSuites"]; "sing-box TLS")) as $t |
+    ($c.stream.tlsSettings // {} | only(["serverName","fingerprint","alpn","allowInsecure","minVersion","maxVersion","cipherSuites","echConfigList"]; "sing-box TLS")) as $t |
     {tls:({enabled:true,server_name:$t.serverName,alpn:$t.alpn,insecure:$t.allowInsecure,min_version:$t.minVersion,max_version:$t.maxVersion,
       cipher_suites:(if ($t.cipherSuites // "")=="" then null else $t.cipherSuites|split(":") end),
+      ech:($t.echConfigList|ech_parts|if .==null then null else ({enabled:true,query_server_name:.name,
+        config:(if .config==null then null else ["-----BEGIN ECH CONFIGS-----",.config,"-----END ECH CONFIGS-----"] end)}|compact) end),
       utls:(if ($t.fingerprint // "")|IN("","unsafe") then null else {enabled:true,fingerprint:$t.fingerprint} end)}|compact)}
   elif $c.security=="reality" then
     # Xray >= 26.9.8 REALITY servers reject ClientHellos without an
@@ -167,11 +171,12 @@ def singbox($c):
     (if $c.protocol=="shadowsocks" then {} else singbox_tls($c) + singbox_transport($c) end)) end;
 def mihomo_tls($c):
   if $c.security=="none" then {tls:false} elif $c.security=="tls" then
-    ($c.stream.tlsSettings // {} | only(["serverName","fingerprint","alpn","allowInsecure","pinnedPeerCertSha256"]; "mihomo TLS")) as $t |
+    ($c.stream.tlsSettings // {} | only(["serverName","fingerprint","alpn","allowInsecure","pinnedPeerCertSha256","echConfigList"]; "mihomo TLS")) as $t |
     ($t.pinnedPeerCertSha256 // null | if .==null then null elif type=="array" then join(",") else . end) as $pin |
     if $pin!=null and ($pin|contains(",")) then unsupported("mihomo 只能固定一个证书指纹；请使用原生 Xray JSON") else . end |
     {tls:true,servername:$t.serverName,alpn:$t.alpn,"skip-cert-verify":$t.allowInsecure,
      fingerprint:(if $pin==null then null else ($pin|ascii_downcase|gsub(":";"")) end),
+     "ech-opts":($t.echConfigList|ech_parts|if .==null then null else ({enable:true,"query-server-name":.name,config:.config}|compact) end),
      "client-fingerprint":(if $t.fingerprint=="unsafe" then null else $t.fingerprint end)}|compact
   elif $c.security=="reality" then
     ($c.stream.realitySettings // {} | only(["serverName","fingerprint","publicKey","password","shortId","spiderX","show"]; "mihomo Reality")) as $r |
