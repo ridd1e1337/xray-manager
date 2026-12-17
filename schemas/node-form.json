@@ -3818,7 +3818,7 @@
      "label": "开启"
     }
    ],
-   "note": "开启后外面只能看到 cloudflare-ech.com，看不到你的域名。Xray、mihomo 内核的客户端可用；Surge 和 sing-box 客户端收不到这个节点。"
+   "note": "开启后外面只能看到 cloudflare-ech.com，看不到你的域名。Xray、mihomo 内核的客户端实测可用；开启后 Surge 的订阅里不会有这个节点。"
   }
  },
  "protocols": [

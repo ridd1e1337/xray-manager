@@ -4,6 +4,10 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.86
+
+- 文档与面板说明：ECH 开启后 Surge 的订阅里不会有该节点；实测结果写进 docs/CLOUDFLARE_TUNNEL.md。
+
 ## 0.1.0-alpha.85
 
 - 新增：经 Cloudflare 的节点可以开 ECH（`--cloudflare-ech on`，面板「隐藏域名（ECH）」），客户端握手时只露出 cloudflare-ech.com，不露出自己的域名。分享链接、Xray、mihomo、sing-box 导出都会带上。

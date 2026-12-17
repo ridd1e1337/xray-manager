@@ -23,6 +23,14 @@
 
 sing-box 没有 XHTTP，也不支持 VLESS 加密，所以只剩不加密的 WebSocket。`sb`（sing-box 服务端）的 `vless-ws-cf` 用 sing-box 客户端实测通过。
 
+## 隐藏域名（ECH）
+
+`xm node set <节点> --cloudflare-ech on`（面板节点表单「隐藏域名（ECH）」），默认关。开启后客户端握手时露出的是 `cloudflare-ech.com`，抓包看不到自己的域名；Cloudflare 这边不用设置。
+
+- Xray、mihomo 1.19.35 客户端实测可用。sing-box 能导出，没实测。
+- 经 Sub-Store：mihomo 的文件会带上；Surge 的文件里这个节点会消失（Surge 只接受写死的 ECH 配置，而 Cloudflare 的会轮换）。
+- 客户端要先用 DoH（223.5.5.5）查一次 ECH 配置，查不到就连不上。
+
 ## 限制
 
 - XHTTP 的 stream-up、stream-one 要在 Cloudflare 该域名的「网络」里打开 gRPC；没开时只有 packet-up 能用。脚本会让 cloudflared 用 HTTPS + HTTP/2 回源，不用另外设置。
