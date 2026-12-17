@@ -4,6 +4,10 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.81
+
+- 新版 VLESS 的 Cloudflare 选项覆盖 WS、XHTTP、HTTPUpgrade。CF 优选支持匹配多域名 Tunnel 路由的 VLESS、VMess，保留手动入口。
+
 ## 0.1.0-alpha.80
 
 - CF 穿透节点支持统一优选入口，保留手动地址，变更后自动同步订阅。

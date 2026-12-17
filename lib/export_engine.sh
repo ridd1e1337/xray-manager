@@ -272,6 +272,7 @@ node_xray_client_outbound() {
   secret=$(jq -s '.[0]+.[1]' <(printf '%s\n' "$user") <(state_get_user_secret "$id" "$user_id")) || return 1
   [[ ! -r "$(state_secret_path "$id")" ]] || node_secret=$(state_get_secret "$id") || return 1
   outbound=$(vless_xray_client_outbound "$node" "$secret" "$node_secret") || return 1
+  outbound=$(tunnel_export_outbound "$node" "$outbound") || return 1
   jq --arg tag "proxy-$id-$user_id" '.tag=$tag' <<<"$outbound"
 }
 

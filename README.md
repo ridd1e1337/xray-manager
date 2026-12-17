@@ -9,7 +9,7 @@ Rocky、Alma、Fedora、Arch、openSUSE）。
 配置目录、服务名、端口和防火墙表互不重叠。TUIC、AnyTLS、NaiveProxy、ShadowTLS、Snell 等
 sing-box 协议请使用 sb-manager。
 
-当前版本：`0.1.0-alpha.80`
+当前版本：`0.1.0-alpha.81`
 
 仅作落地的入站可在 Remix 新建或编辑时关闭「同步到 Sub-Store」，或在 `node add` 时加 `--substore-sync off`。已有入站用 `xm node set ID --substore-sync off` 关闭，换成 `on` 恢复。默认开启。手动分享和本机订阅不受影响。
 
@@ -151,3 +151,5 @@ xm tools reality-check www.apple.com             # REALITY 目标是否合适；
 [协议安全边界](docs/PROTOCOL_SECURITY.md) · [架构](docs/ARCHITECTURE.md)
 
 `xm tunnel preferred 域名或IPv4` 设置 CF 节点默认入口，`xm tunnel preferred off` 恢复。remix 开启优选后统一管理。手填的不同地址优先，TLS 和 WS 仍使用原域名。
+
+新版 VLESS 的 Cloudflare 选项覆盖 WS、XHTTP、HTTPUpgrade。开启优选时，普通 VLESS、VMess 的兼容 HTTP 传输也会按域名、请求路径和本机回源端口匹配多域名 Tunnel 的首条适用路由。命中后仅在导出时使用优选入口和 TLS 443，不改服务端监听。独立手填入口、Reality 和未匹配的节点保持原样。

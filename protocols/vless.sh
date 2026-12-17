@@ -19,6 +19,7 @@ protocol_vless_generate_reality_secret() {
 protocol_vless_export_result() {
   local mode=$1 node=$2 secret=$3 node_secret=$4 outbound name packet
   outbound=$(vless_xray_client_outbound "$node" "$secret" "$node_secret") || return 1
+  outbound=$(tunnel_export_outbound "$node" "$outbound") || return 1
   name=$(jq -r '.name' <<<"$node") || return 1
   packet=$(jq -r '.xray.packet_encoding // ""' <<<"$node") || return 1
   local core_version
