@@ -17,6 +17,23 @@ tunnel_node_origin_h2() {
   [[ $(jq -r '.cloudflare // false' <<<"$1") == true && $(vless_node_network "$1" 2>/dev/null || true) == xhttp ]]
 }
 
+# Ready-made nodes for `tunnel new` (lib/tunnel.sh). VLESS presets carry
+# VLESS Encryption unless they say otherwise.
+tunnel_presets_json() {
+  jq -cn '[{id:"vless-xhttp",name:"VLESS + XHTTP（推荐，带加密）"},
+    {id:"vless-ws",name:"VLESS + WebSocket（带加密）"},
+    {id:"vless-ws-plain",name:"VLESS + WebSocket（不加密，sing-box 客户端可用）"},
+    {id:"vmess-ws",name:"VMess + WebSocket"}]'
+}
+tunnel_preset_args() {
+  case "$1" in
+    vless-xhttp) printf '%s\n' vless --transport xhttp --cloudflare;;
+    vless-ws) printf '%s\n' vless --transport ws --cloudflare;;
+    vless-ws-plain) printf '%s\n' vless --transport ws --cloudflare --vless-auth none;;
+    vmess-ws) printf '%s\n' vmess-ws-cf;;
+  esac
+}
+
 node_protocol_label() {
   case "$1" in
     vmess) printf 'VMess' ;;

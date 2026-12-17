@@ -4,6 +4,10 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.82
+
+- 新增 `xm tunnel new <PRESET> <DOMAIN> [--name N] [--address A]`：选一种预设、给一个域名，一步建好经 Cloudflare 的节点和固定隧道，失败时撤销刚加的节点；`xm tunnel presets [--json]` 列出预设（`vless-xhttp`、`vless-ws`、`vless-ws-plain`、`vmess-ws`）。面板隧道页新增「一键搭建节点」。
+
 ## 0.1.0-alpha.81
 
 - 新版 VLESS 的 Cloudflare 选项覆盖 WS、XHTTP、HTTPUpgrade。CF 优选支持匹配多域名 Tunnel 路由的 VLESS、VMess，保留手动入口。
