@@ -26,17 +26,14 @@ def ws_path:
 def root_options:
   only(["protocol","tag","settings","streamSettings","mux"]; $mode) |
   if (.protocol|IN("vless","vmess","trojan","shadowsocks")|not) then unsupported("导出器只接受 VLESS/VMess/Trojan/Shadowsocks") else . end |
-  if (.mux // {})!={} and .mux!={enabled:false} then unsupported($mode+" 无法完整表达 Xray Mux；请使用原生 Xray JSON") else . end |
+  # Mux is the client's own choice: the server takes connections with and
+  # without it, so a format that cannot name it still describes the node.
+  del(.mux) | if (.settings|type)=="object" then .settings |= del(.multiplex) else . end |
   if .settings.reverse!=null then unsupported($mode+" 不支持 VLESS reverse；请使用原生 Xray JSON") else . end |
   if (.protocol|IN("vless","vmess")) then
-    .settings |= only(["vnext"]; $mode+" settings") |
-    if (.settings.vnext|length)!=1 or (.settings.vnext[0].users|length)!=1 then unsupported("导出需要单个目标和用户") else . end |
-    .settings.vnext[0] |= only(["address","port","users"]; $mode+" vnext") |
-    .settings.vnext[0].users[0] |= only(["id","email","level","encryption","flow","security","alterId"]; $mode+" user")
+    .settings |= only(["address","port","id","email","level","encryption","flow","security","alterId"]; $mode+" settings")
   else
-    .settings |= only(["servers"]; $mode+" settings") |
-    if (.settings.servers|length)!=1 then unsupported("导出需要单个服务器") else . end |
-    .settings.servers[0] |= only(["address","port","password","method","email","level","uot","UoTVersion"]; $mode+" server")
+    .settings |= only(["address","port","password","method","email","level","uot","UoTVersion"]; $mode+" settings")
   end;
 def stream_options:
   only(["network","security","tlsSettings","realitySettings","rawSettings","tcpSettings","wsSettings","grpcSettings","httpupgradeSettings","xhttpSettings","kcpSettings","hysteriaSettings","masqueSettings","xdriveSettings","finalmask"]; $mode+" streamSettings") |
@@ -49,12 +46,12 @@ def drop_local:
   (if .wsSettings!=null then .wsSettings |= del(.heartbeatPeriod) else . end)
   | (if .kcpSettings!=null then .kcpSettings |= del(.uplinkCapacity,.downlinkCapacity,.cwndMultiplier,.maxSendingWindow,.congestion,.readBufferSize,.writeBufferSize) else . end)
   | (if .hysteriaSettings!=null then .hysteriaSettings |= del(.udpIdleTimeout) else . end)
-  | (if .xhttpSettings!=null and (.xhttpSettings|type)=="object" then .xhttpSettings |= del(.scMaxBufferedPosts,.scStreamUpServerSecs,.serverMaxHeaderBytes,.noSSEHeader) else . end);
+  | (if .xhttpSettings!=null and (.xhttpSettings|type)=="object" then .xhttpSettings |= del(.scMaxBufferedPosts,.scStreamUpServerSecs,.serverMaxHeaderBytes,.noSSEHeader,.h2Params) else . end);
 def common($o):
   ($o.streamSettings // {} | (if $mode=="xray" then . else drop_local end) | stream_options) as $s |
-  (if ($o.protocol|IN("vless","vmess")) then ($o.settings.vnext[0]) as $v | ($v.users[0]) as $u |
-     {server:$v.address,port:$v.port,uuid:$u.id,encryption:($u.encryption // "none"),flow:($u.flow // ""),cipher:($u.security // "auto")}
-   else ($o.settings.servers[0]) as $v |
+  (if ($o.protocol|IN("vless","vmess")) then $o.settings as $v |
+     {server:$v.address,port:$v.port,uuid:$v.id,encryption:($v.encryption // "none"),flow:($v.flow // ""),cipher:($v.security // "auto")}
+   else $o.settings as $v |
      {server:$v.address,port:$v.port,password:$v.password,method:($v.method // ""),encryption:"none",flow:""} end)
   + {protocol:$o.protocol,network:(if ($s.network // "raw")=="tcp" then "raw" else ($s.network // "raw") end),security:($s.security // "none"),stream:$s};
 def hostport($c): (if $c.server|contains(":") then "["+$c.server+"]" else $c.server end)+":"+($c.port|tostring);

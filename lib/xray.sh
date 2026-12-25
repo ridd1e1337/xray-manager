@@ -1,6 +1,32 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 
+# Outbound settings in the shape current Xray accepts. 26.12.22 dropped the
+# nested settings.vnext / settings.servers and moved Mux from the outbound to
+# settings.multiplex; imported JSON and older state may still use the former.
+# xray_mux writes both spellings, so the same profile works in older clients.
+XRAY_OUTBOUND_JQ='
+  def xray_flat:
+    def lift($k): .settings[$k][0] as $e |
+      .settings=((.settings|del(.[$k])) + ($e.users[0] // {}) + ($e|del(.users)|with_entries(select(.value!=null))));
+    def single($k): (.settings[$k]|type)=="array" and (.settings[$k]|length)==1 and
+      ((.settings[$k][0]|type)=="object") and ((.settings[$k][0].users // [])|type)=="array" and ((.settings[$k][0].users // [])|length)<=1;
+    if (.settings|type)!="object" then .
+    elif ((.protocol // "vless")|IN("vless","vmess")) and single("vnext") then lift("vnext")
+    elif ((.protocol // "vless")|IN("trojan","shadowsocks","socks","http")) and single("servers") then lift("servers")
+    else . end;
+  def xray_mux:
+    if ((.protocol // "")|IN("vless","vmess")|not) or (.settings|type)!="object" then .
+    elif ((.settings.multiplex // {})|length)>0 then .settings.multiplex as $m |
+      .mux={enabled:true,concurrency:(if ($m.maxInnerConns // 0)==0 then -1 else $m.maxInnerConns end),
+        xudpConcurrency:($m.xudpMaxInnerConns // 0),xudpProxyUDP443:($m.xudpProxyUDP443 // "reject")}
+    elif (.mux|type)=="object" and .mux.enabled==true then .mux as $m |
+      .settings.multiplex=({maxInnerConns:(($m.concurrency // 0) | if .==0 then 8 elif .<0 then 0 else . end),
+        xudpMaxInnerConns:([$m.xudpConcurrency // 0,0]|max)}
+        + (if ($m.xudpProxyUDP443 // "")=="" then {} else {xudpProxyUDP443:$m.xudpProxyUDP443} end))
+    else . end;
+'
+
 xray_arch() {
   case "$(uname -m)" in
     x86_64|amd64) printf '64\n' ;;
@@ -271,9 +297,9 @@ xray_inbound_for_node() {
           | .serverNames=((.serverNames // []) + (.extraServerNames // []) | uniq)
           | del(.extraShortIds,.extraServerNames))
       else . end
-    # udphop is a client-side mask; the server keeps listening on its port.
+    # udphop and turn are client-side masks; the server keeps listening on its port.
     | if (.streamSettings.finalmask.udp // null)!=null then
-        .streamSettings.finalmask.udp |= map(select(.type!="udphop"))
+        .streamSettings.finalmask.udp |= map(select(.type|IN("udphop","turn")|not))
         | if (.streamSettings.finalmask.udp|length)==0 then del(.streamSettings.finalmask.udp) else . end
         | if (.streamSettings.finalmask|length)==0 then del(.streamSettings.finalmask) else . end
       else . end
@@ -335,7 +361,7 @@ xray_render_config() {
   case "$(jq -r '.settings.outbound_ip_strategy // "prefer_ipv4"' "$state")" in
     prefer_ipv6) ip_strategy=UseIPv6v4;; ipv4_only) ip_strategy=UseIPv4;; *) ip_strategy=UseIPv4v6;;
   esac
-  routing=$(jq -c --arg s "$ip_strategy" '.outbounds |= map(if .tag=="direct" then .settings=((.settings // {})+{domainStrategy:$s}) else . end)' <<<"$routing") || return 1
+  routing=$(jq -c --arg s "$ip_strategy" '.outbounds |= map(if .tag=="direct" then .streamSettings.sockopt.domainStrategy=$s else . end)' <<<"$routing") || return 1
   jq -n --argjson access "$(jq -r '.settings.xray_access_log // false' "$state")" --argjson inbounds "$inbounds" --argjson routing "$routing" --arg loglevel "$loglevel" --arg api "$SBM_XRAY_API_SOCKET,0600" '{
     log:({loglevel:$loglevel} + (if $access then {} else {access:"none"} end)),
     api:{tag:"api",services:["StatsService","HandlerService"]},

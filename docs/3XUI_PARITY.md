@@ -26,7 +26,7 @@ AmneziaWG（amneziawg-go）、TUIC（内置 Go 服务）不在范围内；TUIC �
 
 RAW（header none/http）、mKCP（mtu/tti/uplinkCapacity/downlinkCapacity/cwndMultiplier/maxSendingWindow，旧 header/seed 走 finalmask mkcp-legacy）、
 WebSocket（path/host/headers/heartbeatPeriod/acceptProxyProtocol）、gRPC（serviceName/authority/multiMode）、
-HTTPUpgrade（path/host/headers/acceptProxyProtocol）、XHTTP（mode/path/host/headers/xPadding*/sessionID*/seq*/uplink*/sc*/serverMaxHeaderBytes/noSSEHeader；xmux 等为客户端字段）、XDrive（仅 VLESS）。
+HTTPUpgrade（path/host/headers/acceptProxyProtocol）、XHTTP（mode/path/host/headers/xPadding*/sessionID*/seq*/uplink*/sc*/serverMaxHeaderBytes/noSSEHeader；xmux 等为客户端字段）、XDrive（仅 VLESS；Google Drive / S3，客户端配置带有网盘凭据）。
 
 ## 安全层
 
@@ -77,4 +77,5 @@ HTTPUpgrade（path/host/headers/acceptProxyProtocol）、XHTTP（mode/path/host/
 
 `schemas/node-form.json` 已把上面的传输、TLS、REALITY、sockopt、sniffing、fallbacks、finalmask（tcp：fragment / sudoku / header-custom / xmc / filter；
 udp：salamander / mkcp-legacy / sudoku / noise / header-custom / filter；quicParams）做成结构化字段，并用 Xray 26.11.9 逐项验证。
-udp 另有 udphop / xdns / xicmp / realm（alpha.51）。仍只能通过原生 JSON 设置的：内联证书与证书用途，header-custom 的多组与 transform，xdns 解析器的 DoH TLS / QUIC 细项，realm 的 tlsConfig。
+udp 另有 udphop / xdns / xicmp / realm / turn。xmc、xdrive 两端的 Xray 要一致（26.12.22 改了数据格式）。
+VLESS / VMess 的多路复用（Mux）写进客户端配置；不能与 Vision 或 XHTTP 同时使用。Xray 客户端 JSON 使用扁平的 `settings`（26.12.22 起不再接受 `vnext` / `servers`），导入的旧写法会自动转换。仍只能通过原生 JSON 设置的：内联证书与证书用途，header-custom 的多组与 transform，xdns 解析器的 DoH TLS / QUIC 细项，realm 的 tlsConfig。

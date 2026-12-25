@@ -4,6 +4,10 @@
 # Structured fields are a view over the native Xray objects. Keeping one
 # source of truth lets server generation and every export resolve the same
 # final stream settings, including JSON imported from other managers.
+vless_node_outbound_flat() {
+  jq "$XRAY_OUTBOUND_JQ"'.protocol as $p | .xray.outbound |= ((. // {}) | .protocol=$p | xray_flat | del(.protocol))' <<<"$1"
+}
+
 vless_config_apply() {
   local node=$1 key value network settings_key security client_security old_network old_security flow json
   shift
@@ -52,6 +56,7 @@ vless_config_apply() {
     log_error '回落只用于 VLESS 与 Trojan。'; return 1
   fi
   [[ "$(vless_network_normalize "${options[--transport]:-raw}" 2>/dev/null)" != xdrive || "$protocol" == vless ]] || { log_error 'XDrive 只用于 VLESS。'; return 1; }
+  node=$(vless_node_outbound_flat "$node") || return 1
   old_network=$(vless_node_network "$node") || return 1
   old_security=$(jq -r '.xray.inbound.streamSettings.security // .security // "none"' <<<"$node") || return 1
   for key in --xray-inbound-json --xray-outbound-json; do
@@ -193,7 +198,7 @@ vless_config_apply() {
   if [[ -v options[--vless-auth-mode] || -v options[--vless-auth] ]]; then
     local enc_mode=${options[--vless-auth-mode]:-} enc_d enc_e
     enc_d=${options[--vless-decryption]:-$(jq -r '.xray.inbound.settings.decryption // "none"' <<<"$node")}
-    enc_e=${options[--vless-encryption]:-$(jq -r '.xray.outbound.settings.vnext[0].users[0].encryption // "none"' <<<"$node")}
+    enc_e=${options[--vless-encryption]:-$(jq -r '.xray.outbound.settings.encryption // "none"' <<<"$node")}
     [[ -n "$enc_mode" ]] || enc_mode=$(jq -r '(.xray.inbound.settings.decryption // "") | split(".") | .[1] // "native"' <<<"$node")
     case "$enc_mode" in native|xorpub|random) ;; *) log_error '--vless-auth-mode 只能是 native、xorpub 或 random。'; return 1;; esac
     if [[ "$enc_d" == mlkem768x25519plus.* ]]; then
@@ -247,7 +252,8 @@ vless_config_apply() {
     [[ -v options[$key] ]] || continue
     value=${options[$key]}; value=${value:-none}
     if [[ "$key" == --vless-encryption ]]; then
-      node=$(jq --arg value "$value" '.xray.outbound.settings.vnext[0].users[0].encryption=$value' <<<"$node") || return 1
+      node=$(vless_node_outbound_flat "$node") || return 1
+      node=$(jq --arg value "$value" '.xray.outbound.settings.encryption=$value' <<<"$node") || return 1
     else node=$(jq --arg value "$value" '.xray.inbound.settings.decryption=$value' <<<"$node") || return 1; fi
   done
   if [[ -v options[--packet-encoding] ]]; then

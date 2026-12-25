@@ -58,16 +58,16 @@ def stream($q):
   if $m.scheme == "vmess" then
     ($body | b64d | fromjson) as $v |
     {name:($v.ps // ""), outbound:{protocol:"vmess",
-      settings:{vnext:[{address:$v.add, port:($v.port|tonumber), users:[{id:$v.id, security:($v.scy // "auto"), alterId:(($v.aid // 0)|tonumber)}]}]},
+      settings:{address:$v.add, port:($v.port|tonumber), id:$v.id, security:($v.scy // "auto")},
       streamSettings:stream({type:($v.net // "tcp"), security:(if ($v.tls // "") == "tls" then "tls" else "none" end), sni:($v.sni // null),
         host:($v.host // null), path:($v.path // null), fp:($v.fp // null), alpn:($v.alpn // null), headerType:($v.type // null), serviceName:($v.path // null)} | with_entries(select(.value != null and .value != "")))}}
   elif ($m.scheme | IN("vless", "trojan")) then
     ($auth | split("@")) as $ua | ($ua[0] | urid) as $cred | ($ua[1:] | join("@") | hostport) as $hp |
     {name:$name, outbound:(
       if $m.scheme == "vless" then
-        {protocol:"vless", settings:{vnext:[{address:$hp.address, port:$hp.port,
-          users:[{id:$cred, encryption:($q.encryption // "none")} + (if ($q.flow // "") != "" then {flow:$q.flow} else {} end)]}]}}
-      else {protocol:"trojan", settings:{servers:[{address:$hp.address, port:$hp.port, password:$cred}]}} end
+        {protocol:"vless", settings:({address:$hp.address, port:$hp.port, id:$cred, encryption:($q.encryption // "none")}
+          + (if ($q.flow // "") != "" then {flow:$q.flow} else {} end))}
+      else {protocol:"trojan", settings:{address:$hp.address, port:$hp.port, password:$cred}} end
       + {streamSettings:stream(if $m.scheme == "trojan" and ($q.security // "") == "" then $q + {security:"tls"} else $q end)})}
   elif $m.scheme == "ss" then
     ($auth | split("@")) as $ua |
@@ -75,7 +75,7 @@ def stream($q):
     ($x.u | if test(":") then . else b64d end | split(":")) as $mp |
     ($x.hp | hostport) as $hp |
     if ($q.plugin // "") != "" then error("不支持 SS 插件") else . end |
-    {name:$name, outbound:{protocol:"shadowsocks", settings:{servers:[{address:$hp.address, port:$hp.port, method:$mp[0], password:($mp[1:] | join(":"))}]}}}
+    {name:$name, outbound:{protocol:"shadowsocks", settings:{address:$hp.address, port:$hp.port, method:$mp[0], password:($mp[1:] | join(":"))}}}
   elif ($m.scheme | IN("hysteria2", "hy2")) then
     ($auth | split("@")) as $ua | ($ua[0] | urid) as $cred | ($ua[1:] | join("@") | sub("/$"; "") | hostport) as $hp |
     if ($q.insecure // "0") | IN("1", "true") then error("链接要求跳过证书验证，已拒绝") else . end |

@@ -12,7 +12,7 @@ SBM_XRAY_OUTBOUNDS_SECRET="${SBM_XRAY_OUTBOUNDS_SECRET:-$SBM_SECRETS/xray-outbou
 XRAY_RESERVED_TAGS='["direct","block","api","api-in"]'
 
 xray_outbounds_read() {
-  if [[ -s "$SBM_XRAY_OUTBOUNDS_SECRET" ]]; then jq -c '.' "$SBM_XRAY_OUTBOUNDS_SECRET"
+  if [[ -s "$SBM_XRAY_OUTBOUNDS_SECRET" ]]; then jq -c "$XRAY_OUTBOUND_JQ"'map_values(xray_flat|xray_mux)' "$SBM_XRAY_OUTBOUNDS_SECRET"
   else printf '{}\n'; fi
 }
 

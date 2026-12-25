@@ -750,6 +750,116 @@
    ],
    "from": "xray.packet_encoding"
   },
+  "mux_inner": {
+   "label": "多路复用：每条连接承载数",
+   "kind": "number",
+   "type": "int",
+   "group": "advanced",
+   "set": [
+    [
+     "outbound",
+     "settings.multiplex.maxInnerConns"
+    ]
+   ],
+   "placeholder": "留空不启用；常用 8",
+   "note": "多个请求合用一条连接，减少握手；大流量下载可能变慢。只写进 Xray 客户端配置，其他客户端照常连接。",
+   "when_any": [
+    {
+     "transport": [
+      "ws",
+      "grpc",
+      "httpupgrade",
+      "kcp"
+     ]
+    },
+    {
+     "transport": [
+      "",
+      "raw"
+     ],
+     "flow": [
+      ""
+     ]
+    }
+   ]
+  },
+  "mux_xudp": {
+   "label": "多路复用：每条连接承载 UDP 数",
+   "kind": "number",
+   "type": "int",
+   "group": "advanced",
+   "set": [
+    [
+     "outbound",
+     "settings.multiplex.xudpMaxInnerConns"
+    ]
+   ],
+   "placeholder": "留空与上面共用；如 16",
+   "when_any": [
+    {
+     "transport": [
+      "ws",
+      "grpc",
+      "httpupgrade",
+      "kcp"
+     ]
+    },
+    {
+     "transport": [
+      "",
+      "raw"
+     ],
+     "flow": [
+      ""
+     ]
+    }
+   ]
+  },
+  "mux_quic": {
+   "label": "多路复用时的 QUIC（UDP 443）",
+   "kind": "select",
+   "group": "advanced",
+   "set": [
+    [
+     "outbound",
+     "settings.multiplex.xudpProxyUDP443"
+    ]
+   ],
+   "options": [
+    {
+     "value": "reject",
+     "label": "拦截"
+    },
+    {
+     "value": "allow",
+     "label": "允许"
+    },
+    {
+     "value": "skip",
+     "label": "不走多路复用"
+    }
+   ],
+   "empty_label": "默认（拦截）",
+   "when_any": [
+    {
+     "transport": [
+      "ws",
+      "grpc",
+      "httpupgrade",
+      "kcp"
+     ]
+    },
+    {
+     "transport": [
+      "",
+      "raw"
+     ],
+     "flow": [
+      ""
+     ]
+    }
+   ]
+  },
   "method": {
    "label": "加密方式",
    "kind": "select",
@@ -1645,6 +1755,59 @@
      "streamSettings.xhttpSettings.noGRPCHeader"
     ]
    ]
+  },
+  "xh_h2_streams": {
+   "label": "H2 最大并发流",
+   "kind": "number",
+   "type": "int",
+   "group": "transport",
+   "when": {
+    "transport": [
+     "xhttp"
+    ]
+   },
+   "set": [
+    [
+     "inbound",
+     "streamSettings.xhttpSettings.h2Params.MaxConcurrentStreams"
+    ]
+   ]
+  },
+  "xh_h2_win_conn": {
+   "label": "H2 每连接接收窗口",
+   "kind": "number",
+   "type": "int",
+   "group": "transport",
+   "when": {
+    "transport": [
+     "xhttp"
+    ]
+   },
+   "set": [
+    [
+     "inbound",
+     "streamSettings.xhttpSettings.h2Params.MaxReceiveBufferPerConnection"
+    ]
+   ],
+   "suffix": "字节"
+  },
+  "xh_h2_win_stream": {
+   "label": "H2 每流接收窗口",
+   "kind": "number",
+   "type": "int",
+   "group": "transport",
+   "when": {
+    "transport": [
+     "xhttp"
+    ]
+   },
+   "set": [
+    [
+     "inbound",
+     "streamSettings.xhttpSettings.h2Params.MaxReceiveBufferPerStream"
+    ]
+   ],
+   "suffix": "字节"
   },
   "hy_auth": {
    "label": "认证密码",
@@ -2668,14 +2831,12 @@
        "label": "密码",
        "kind": "text",
        "generate": "password:16",
-       "auto": true,
-       "required": true
+       "auto": true
       },
       {
        "key": "profiles",
-       "label": "玩家档案",
+       "label": "玩家档案（用外置登录时可留空）",
        "kind": "rows",
-       "required": true,
        "add_label": "添加档案",
        "columns": [
         {
@@ -2704,8 +2865,107 @@
        "key": "noPadding",
        "label": "不填充",
        "kind": "switch"
+      },
+      {
+       "key": "paddings",
+       "label": "填充步骤",
+       "kind": "rows",
+       "add_label": "添加步骤",
+       "when": {
+        "noPadding": [
+         ""
+        ]
+       },
+       "columns": [
+        {
+         "key": "direction",
+         "label": "方向",
+         "options": [
+          {
+           "value": "c2s",
+           "label": "客户端 → 服务器"
+          },
+          {
+           "value": "s2c",
+           "label": "服务器 → 客户端"
+          }
+         ],
+         "value": "c2s",
+         "required": true
+        },
+        {
+         "key": "length",
+         "label": "长度 如 100-400",
+         "required": true
+        },
+        {
+         "key": "delay",
+         "label": "延迟毫秒 如 5-20"
+        }
+       ]
+      },
+      {
+       "key": "protocolVersion",
+       "label": "Minecraft 协议版本",
+       "kind": "number",
+       "type": "int",
+       "placeholder": "留空用最新版"
+      },
+      {
+       "key": "dataChannel",
+       "label": "数据信道名",
+       "kind": "text",
+       "placeholder": "默认 xmc:data"
+      },
+      {
+       "key": "paddingChannel",
+       "label": "填充信道名",
+       "kind": "text",
+       "placeholder": "默认 xmc:pad"
+      },
+      {
+       "key": "yggdrasil.api",
+       "label": "外置登录地址（Yggdrasil）",
+       "kind": "text",
+       "placeholder": "https://skin.example.com/api/yggdrasil",
+       "pattern": "^https?://[^?#]+$",
+       "pattern_hint": "填 http:// 或 https:// 开头的 API 地址"
+      },
+      {
+       "key": "yggdrasil.username",
+       "label": "外置登录账号",
+       "kind": "text"
+      },
+      {
+       "key": "yggdrasil.password",
+       "label": "外置登录密码",
+       "kind": "text"
+      },
+      {
+       "key": "yggdrasil.player",
+       "label": "外置登录角色名",
+       "kind": "text",
+       "placeholder": "账号有多个角色时填写"
+      },
+      {
+       "key": "yggdrasil.allow",
+       "label": "允许的玩家",
+       "kind": "rows",
+       "add_label": "添加玩家",
+       "columns": [
+        {
+         "key": "uuid",
+         "label": "UUID",
+         "required": true
+        },
+        {
+         "key": "name",
+         "label": "备注名"
+        }
+       ]
       }
-     ]
+     ],
+     "note": "两端的 Xray 都要 26.12.22 或更新：这个伪装的数据格式在该版本改变，与旧版本不互通。"
     },
     {
      "value": "filter",
@@ -3094,6 +3354,49 @@
      ]
     },
     {
+     "value": "turn",
+     "label": "TURN 中转（turn）",
+     "note": "只在客户端生效，和其他伪装叠加时放在最后：客户端经 TURN 服务器中转 UDP，服务器看到的来源是 TURN 服务器。需要 Xray 26.12.22 或更新的客户端，以及自己的 TURN 服务账号（如 coturn）。",
+     "fields": [
+      {
+       "key": "servers",
+       "label": "TURN 服务器",
+       "kind": "rows",
+       "required": true,
+       "add_label": "添加服务器",
+       "columns": [
+        {
+         "key": "server",
+         "label": "地址，如 turn.example.com:3478",
+         "required": true
+        },
+        {
+         "key": "username",
+         "label": "用户名",
+         "required": true
+        },
+        {
+         "key": "password",
+         "label": "密码",
+         "required": true
+        }
+       ]
+      },
+      {
+       "key": "idle",
+       "label": "空闲多久断开",
+       "kind": "number",
+       "type": "int",
+       "suffix": "秒"
+      },
+      {
+       "key": "noChannelBind",
+       "label": "不使用信道绑定",
+       "kind": "switch"
+      }
+     ]
+    },
+    {
      "value": "xdns",
      "label": "DNS 隧道（xdns）",
      "note": "把流量封装成 DNS 查询。需要：域名的 NS 记录指向这台机器、节点端口用 53/UDP、mKCP 的 MTU 设为 130 以下。速度很慢，只适合只能发 DNS 的网络。",
@@ -3130,6 +3433,10 @@
          "key": "labelLimit",
          "label": "单段长度上限",
          "type": "int"
+        },
+        {
+         "key": "alphabet",
+         "label": "编码字符表（32 个字母或数字）"
         }
        ]
       },
@@ -3776,6 +4083,245 @@
     ]
    ]
   },
+  "xd_service": {
+   "label": "网盘类型",
+   "group": "transport",
+   "when": {
+    "transport": [
+     "xdrive"
+    ]
+   },
+   "set": [
+    [
+     "inbound",
+     "streamSettings.xdriveSettings.service"
+    ],
+    [
+     "outbound",
+     "streamSettings.xdriveSettings.service"
+    ]
+   ],
+   "kind": "select",
+   "required": true,
+   "value": "google-drive",
+   "options": [
+    {
+     "value": "google-drive",
+     "label": "Google Drive"
+    },
+    {
+     "value": "s3",
+     "label": "S3 对象存储"
+    }
+   ],
+   "from": "xray.inbound.streamSettings.xdriveSettings.service"
+  },
+  "xd_folder": {
+   "label": "目录",
+   "group": "transport",
+   "when": {
+    "transport": [
+     "xdrive"
+    ]
+   },
+   "set": [
+    [
+     "inbound",
+     "streamSettings.xdriveSettings.remoteFolder"
+    ],
+    [
+     "outbound",
+     "streamSettings.xdriveSettings.remoteFolder"
+    ]
+   ],
+   "kind": "text",
+   "required": true,
+   "placeholder": "Google Drive 填文件夹 ID；S3 填前缀"
+  },
+  "xd_secrets": {
+   "label": "访问凭据",
+   "group": "transport",
+   "when": {
+    "transport": [
+     "xdrive"
+    ]
+   },
+   "set": [
+    [
+     "inbound",
+     "streamSettings.xdriveSettings.secrets"
+    ],
+    [
+     "outbound",
+     "streamSettings.xdriveSettings.secrets"
+    ]
+   ],
+   "kind": "text",
+   "type": "list",
+   "required": true,
+   "placeholder": "Google：ClientID,ClientSecret,RefreshToken；S3：AccessKey,SecretKey",
+   "note": "会原样写进客户端配置：能拿到这个节点的人就能读写这个目录，请使用专门的账号。"
+  },
+  "xd_s3_endpoint": {
+   "label": "S3 地址",
+   "group": "transport",
+   "when": {
+    "transport": [
+     "xdrive"
+    ],
+    "xd_service": [
+     "s3"
+    ]
+   },
+   "set": [
+    [
+     "inbound",
+     "streamSettings.xdriveSettings.s3.endpoint"
+    ],
+    [
+     "outbound",
+     "streamSettings.xdriveSettings.s3.endpoint"
+    ]
+   ],
+   "kind": "text",
+   "required": true,
+   "placeholder": "https://s3.example.com"
+  },
+  "xd_s3_region": {
+   "label": "S3 区域",
+   "group": "transport",
+   "when": {
+    "transport": [
+     "xdrive"
+    ],
+    "xd_service": [
+     "s3"
+    ]
+   },
+   "set": [
+    [
+     "inbound",
+     "streamSettings.xdriveSettings.s3.region"
+    ],
+    [
+     "outbound",
+     "streamSettings.xdriveSettings.s3.region"
+    ]
+   ],
+   "kind": "text",
+   "placeholder": "如 us-east-1"
+  },
+  "xd_s3_bucket": {
+   "label": "S3 桶",
+   "group": "transport",
+   "when": {
+    "transport": [
+     "xdrive"
+    ],
+    "xd_service": [
+     "s3"
+    ]
+   },
+   "set": [
+    [
+     "inbound",
+     "streamSettings.xdriveSettings.s3.bucket"
+    ],
+    [
+     "outbound",
+     "streamSettings.xdriveSettings.s3.bucket"
+    ]
+   ],
+   "kind": "text",
+   "required": true
+  },
+  "xd_poll": {
+   "label": "轮询间隔",
+   "group": "transport",
+   "when": {
+    "transport": [
+     "xdrive"
+    ]
+   },
+   "set": [
+    [
+     "inbound",
+     "streamSettings.xdriveSettings.pollIntervalMs"
+    ],
+    [
+     "outbound",
+     "streamSettings.xdriveSettings.pollIntervalMs"
+    ]
+   ],
+   "kind": "number",
+   "type": "int",
+   "suffix": "毫秒"
+  },
+  "xd_flush": {
+   "label": "写入间隔",
+   "group": "transport",
+   "when": {
+    "transport": [
+     "xdrive"
+    ]
+   },
+   "set": [
+    [
+     "inbound",
+     "streamSettings.xdriveSettings.flushIntervalMs"
+    ],
+    [
+     "outbound",
+     "streamSettings.xdriveSettings.flushIntervalMs"
+    ]
+   ],
+   "kind": "number",
+   "type": "int",
+   "suffix": "毫秒"
+  },
+  "xd_segment": {
+   "label": "分片大小",
+   "group": "transport",
+   "when": {
+    "transport": [
+     "xdrive"
+    ]
+   },
+   "set": [
+    [
+     "inbound",
+     "streamSettings.xdriveSettings.segmentBytes"
+    ],
+    [
+     "outbound",
+     "streamSettings.xdriveSettings.segmentBytes"
+    ]
+   ],
+   "kind": "number",
+   "type": "int",
+   "suffix": "字节"
+  },
+  "xd_concurrency": {
+   "label": "并发请求数",
+   "group": "transport",
+   "when": {
+    "transport": [
+     "xdrive"
+    ]
+   },
+   "set": [
+    [
+     "inbound",
+     "streamSettings.xdriveSettings.concurrency"
+    ],
+    [
+     "outbound",
+     "streamSettings.xdriveSettings.concurrency"
+    ]
+   ],
+   "kind": "number",
+   "type": "int"
+  },
   "cloudflare": {
    "label": "经 Cloudflare（隧道 / CDN）",
    "kind": "switch",
@@ -3866,6 +4412,10 @@
       {
        "value": "hysteria",
        "label": "Hysteria"
+      },
+      {
+       "value": "xdrive",
+       "label": "XDrive（借网盘中转）"
       }
      ]
     },
@@ -3911,12 +4461,25 @@
     "xh_max_header",
     "xh_no_sse",
     "xh_no_grpc",
+    "xh_h2_streams",
+    "xh_h2_win_conn",
+    "xh_h2_win_stream",
     "xmux_concurrency",
     "xmux_connections",
     "xmux_reuse",
     "xmux_requests",
     "xmux_secs",
     "xmux_keepalive",
+    "xd_service",
+    "xd_folder",
+    "xd_secrets",
+    "xd_s3_endpoint",
+    "xd_s3_region",
+    "xd_s3_bucket",
+    "xd_poll",
+    "xd_flush",
+    "xd_segment",
+    "xd_concurrency",
     "hy_auth",
     "hy_idle",
     {
@@ -4052,6 +4615,9 @@
     "q_no_pmtud",
     "q_no_gso",
     "packet_encoding",
+    "mux_inner",
+    "mux_xudp",
+    "mux_quic",
     "fallbacks"
    ],
    "state": "vless",
@@ -4176,6 +4742,9 @@
     "xh_max_header",
     "xh_no_sse",
     "xh_no_grpc",
+    "xh_h2_streams",
+    "xh_h2_win_conn",
+    "xh_h2_win_stream",
     "xmux_concurrency",
     "xmux_connections",
     "xmux_reuse",
@@ -4294,7 +4863,10 @@
     "so_v6only",
     "so_xff",
     "fm_tcp",
-    "fm_udp"
+    "fm_udp",
+    "mux_inner",
+    "mux_xudp",
+    "mux_quic"
    ],
    "state": "vmess"
   },
@@ -4355,6 +4927,9 @@
     "xh_max_header",
     "xh_no_sse",
     "xh_no_grpc",
+    "xh_h2_streams",
+    "xh_h2_win_conn",
+    "xh_h2_win_stream",
     "xmux_concurrency",
     "xmux_connections",
     "xmux_reuse",
@@ -4562,6 +5137,9 @@
     "xh_max_header",
     "xh_no_sse",
     "xh_no_grpc",
+    "xh_h2_streams",
+    "xh_h2_win_conn",
+    "xh_h2_win_stream",
     "xmux_concurrency",
     "xmux_connections",
     "xmux_reuse",

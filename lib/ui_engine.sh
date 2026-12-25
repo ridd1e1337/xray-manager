@@ -644,7 +644,7 @@ ui_xray_menu() {
   ui_menu_choice choice '选择 Xray 操作' 9
   case "$choice" in
     1) core_update latest;;
-    2) prompt_value policy 'Xray 版本号，如 26.11.9' '' || return 1; core_update "$policy";;
+    2) prompt_value policy 'Xray 版本号，如 26.12.22' '' || return 1; core_update "$policy";;
     3)
       [[ -x "$SBM_XRAY_BIN" ]] || { log_error '请先安装 Xray。'; return 1; }
       with_lock xray_render_validate || return 1

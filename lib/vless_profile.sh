@@ -135,7 +135,7 @@ xray_vless_keys() {
 }
 
 vless_outbound_override_normalize() {
-  jq -e '
+  jq -e "$XRAY_OUTBOUND_JQ"'
     select(type=="object")
     | if .settings==null then .settings={} else . end
     | if (.settings|type)!="object" then error("VLESS 客户端 settings 必须是对象") else . end
@@ -144,9 +144,7 @@ vless_outbound_override_normalize() {
           ((.settings.vnext[0].users // [{}])|type)!="array" or ((.settings.vnext[0].users // [{}])|length)!=1
         then error("VLESS 客户端扩展只接受一个 endpoint 和一个 user") else . end
       else . end
-    | if .settings.address!=null or .settings.id!=null or .settings.encryption!=null or .settings.flow!=null or .settings.reverse!=null then
-        .settings as $s | .settings={vnext:[{address:$s.address,port:$s.port,users:[($s|del(.address,.port,.vnext))]}]}
-      else . end
+    | .protocol="vless" | xray_flat | xray_mux
     | if .streamSettings==null then .streamSettings={} else . end
     | if (.streamSettings|type)!="object" then error("VLESS 客户端 streamSettings 必须是对象") else . end
     | del(.protocol,.tag,.settings.address,.settings.port,.settings.id)
@@ -161,7 +159,7 @@ vless_profile_pair_check() {
     def path($v): ($v // "/" | split("?")[0] | if .=="" then "/" else . end | sub("/+$"; ""));
     def host($s): $s.host // ([$s.headers // {}|to_entries[]|select(.key|ascii_downcase=="host")|.value][0]) // "";
     . as $client | $server.streamSettings as $ss | .streamSettings as $cs |
-    .settings.vnext[0].users[0] as $user |
+    .settings as $user |
     (($server.settings.clients[0].flow // "") | if .=="" then ($server.settings.flow // "") else . end) as $server_flow |
     req($cs.network==$ss.network;"VLESS 服务端和客户端 network 不一致") |
     req($cs.security==$ss.security;"VLESS 服务端和客户端 security 不一致") |
@@ -211,7 +209,7 @@ vless_profile_pair_check() {
     elif $ss.network=="xdrive" then
       req($server_flow=="" and $user.encryption!="none";"XDrive 需要 VLESS Encryption 且 flow 为空") |
       req(($cs.xdriveSettings // {}|length)>0;"XDrive 客户端需要显式提供 xdriveSettings，避免自动公开服务端云凭据") |
-      req($user.reverse!=null or ($client.mux.enabled==true and ($client.mux.concurrency // 0)>=0 and ($client.mux.xudpConcurrency // 0)>=0 and ($client.mux.xudpProxyUDP443 // "")!="skip");"XDrive 客户端需要启用 Mux")
+      req($user.reverse!=null or ($user.multiplex.xudpProxyUDP443 // "")!="skip";"XDrive 客户端的多路复用不能跳过 UDP 443")
     elif $ss.network=="raw" then
       req(($ss.rawSettings.header.type // "none")==($cs.rawSettings.header.type // "none");"RAW header 类型不一致")
     else fail("不支持的 VLESS network") end |
@@ -270,16 +268,17 @@ _vless_xray_client_outbound() {
   network=$(jq -r '.network' <<<"$stream"); security=$(jq -r '.security' <<<"$stream")
   if [[ "$protocol" == vless ]]; then
     override=$(vless_outbound_override_normalize "$(jq -c '.xray.outbound // {}' <<<"$node")") || return 1
-    user_extra=$(jq -c '.settings.vnext[0].users[0] // {}' <<<"$override") || return 1
+    user_extra=$(jq -c '.settings | del(.address,.port,.id,.email,.level)' <<<"$override") || return 1
     decryption=$(jq -r '.settings.decryption // "none"' <<<"$inbound") || return 1
     encryption=$(jq -r '.encryption // empty' <<<"$user_extra") || return 1
     [[ -n "$encryption" ]] || encryption=$(vless_encryption_public "$decryption") || return 1
     vless_encryption_pair_check "$decryption" "$encryption" || return 1
     flow=$(jq -r '(.settings.clients[0].flow // "") as $user | if $user=="" then (.settings.flow // "") else $user end' <<<"$inbound") || return 1
   else
-    # Only the stream part of a client extension applies to other protocols.
-    override=$(jq -c '(.xray.outbound // {}) | {streamSettings:(.streamSettings // {})} + (if .mux then {mux} else {} end)' <<<"$node") || return 1
-    user_extra='{}'; encryption=none; flow=''
+    # Of a client extension only the stream part and Mux apply to the others.
+    override=$(jq -c "$XRAY_OUTBOUND_JQ"'.protocol as $p | (.xray.outbound // {}) | {protocol:$p,settings:(.settings // {}),streamSettings:(.streamSettings // {})} + (if .mux then {mux} else {} end) | xray_flat | xray_mux' <<<"$node") || return 1
+    user_extra=$(jq -c 'if .protocol=="vmess" and .settings.multiplex!=null then {multiplex:.settings.multiplex} else {} end' <<<"$override") || return 1
+    encryption=none; flow=''
   fi
   if [[ "$security" == reality ]]; then
     public=$(vless_x25519_public "$(jq -r '.realitySettings.privateKey // ""' <<<"$stream")") || return 1
@@ -296,11 +295,11 @@ _vless_xray_client_outbound() {
       | if .hysteriaSettings!=null then .hysteriaSettings |= del(.masquerade) else . end) as $stream |
     ($node.protocol) as $p |
     {tag:("proxy-"+$node.id),protocol:$p,streamSettings:$stream,
-     settings:(if $p=="vless" then {vnext:[{address:$node.server_address,port:$node.port,users:[{id:$user.uuid,encryption:$encryption,flow:$flow}]}]}
-       elif $p=="vmess" then {vnext:[{address:$node.server_address,port:$node.port,users:[{id:$user.uuid,security:"auto"}]}]}
-       elif $p=="trojan" then {servers:[{address:$node.server_address,port:$node.port,password:$user.password}]}
-       else {servers:[{address:$node.server_address,port:$node.port,method:$node.method,
-         password:(if ($node.credential_mode // "legacy")=="multi" then $server_psk+":"+$user.password else $user.password end)}]} end)}
+     settings:(if $p=="vless" then {address:$node.server_address,port:$node.port,id:$user.uuid,encryption:$encryption,flow:$flow}
+       elif $p=="vmess" then {address:$node.server_address,port:$node.port,id:$user.uuid,security:"auto"}
+       elif $p=="trojan" then {address:$node.server_address,port:$node.port,password:$user.password}
+       else {address:$node.server_address,port:$node.port,method:$node.method,
+         password:(if ($node.credential_mode // "legacy")=="multi" then $server_psk+":"+$user.password else $user.password end)} end)}
     | if $ss.security=="tls" then
         .streamSettings.tlsSettings={serverName:($ss.tlsSettings.serverName // $node.domain),fingerprint:"chrome"}
         | if $ss.tlsSettings.alpn!=null then .streamSettings.tlsSettings.alpn=$ss.tlsSettings.alpn else . end
@@ -314,11 +313,10 @@ _vless_xray_client_outbound() {
   settings=$(jq -c '.settings' <<<"$client") || return 1
   client=$(jq --argjson override "$override" --argjson settings "$settings" --argjson extras "$user_extra" '
     . as $base | . * ($override|del(.settings,.protocol,.tag))
-    | .settings=$settings
-    | if $base.protocol=="vless" then
-        .settings.vnext[0].users[0] += ($extras | del(.id,.email,.level))
-        | .settings.vnext[0].users[0].id=$base.settings.vnext[0].users[0].id
-      else . end
+    | .settings=$settings+$extras
+    # XDrive carries every connection over Mux; older cores want it spelled out.
+    | if .streamSettings.network=="xdrive" and .settings.reverse==null and .settings.multiplex==null then
+        .settings.multiplex={maxInnerConns:128} | .mux={enabled:true,concurrency:128} else . end
     | .tag=$base.tag | .protocol=$base.protocol
   ' <<<"$client") || return 1
   stream=$(vless_stream_normalize "$(jq -c '.streamSettings' <<<"$client")") || return 1
@@ -343,7 +341,7 @@ _vless_xray_client_outbound() {
     if ($node.cloudflare // false)!=true then . else
       (if ($node.domain // "")=="" then "tunnel.invalid" else $node.domain end) as $d
       | (if ($node.server_address // "")=="" then $d else $node.server_address end) as $a
-      | (if .settings.vnext!=null then .settings.vnext[0] |= (.address=$a | .port=443) else .settings.servers[0] |= (.address=$a | .port=443) end)
+      | .settings |= (.address=$a | .port=443)
       | .streamSettings.security="tls"
       | .streamSettings.tlsSettings=({serverName:$d,fingerprint:"chrome"} + (if (.streamSettings.network|IN("ws","httpupgrade")) then {alpn:["http/1.1"]} else {} end)
           + (if ($node.cloudflare_ech // "")=="on" then {echConfigList:"cloudflare-ech.com+https://223.5.5.5/dns-query"} else {} end))
@@ -353,10 +351,7 @@ _vless_xray_client_outbound() {
           | if (.mode // "auto")=="auto" then .mode="packet-up" else . end)
         else . end
     end' <<<"$client") || return 1
-  # Upstream supports reverse only in the current simplified VLESS shape.
-  jq 'if .settings.vnext[0].users[0].reverse!=null then
-      .settings.vnext[0] as $endpoint | .settings=($endpoint.users[0]+{address:$endpoint.address,port:$endpoint.port})
-    else . end' <<<"$client"
+  printf '%s\n' "$client"
 }
 
 vless_profile_validate() (
