@@ -4,6 +4,10 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.93
+
+- 新增 `xm unlock`：检测这台机器能不能用 ChatGPT、Claude、Gemini、Netflix、YouTube Premium、TikTok。
+
 ## 0.1.0-alpha.92
 
 - `xm share ID --json`：一次给出分享链接和各客户端配置文件的内容，面板的分享窗口用它显示二维码和下载按钮。

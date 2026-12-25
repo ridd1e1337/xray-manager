@@ -64,6 +64,7 @@ source "$SBM_LIB/lib/hysteria2_tuning.sh"
 source "$SBM_LIB/lib/tcp_tuning.sh"
 source "$SBM_LIB/lib/network.sh"
 source "$SBM_LIB/lib/benchmark.sh"
+source "$SBM_LIB/lib/unlock.sh"
 source "$SBM_LIB/lib/doctor.sh"
 source "$SBM_LIB/lib/uninstall.sh"
 source "$SBM_LIB/lib/ui.sh"
@@ -129,6 +130,7 @@ sb_help_full() {
   xm network ping HOST [--count 1-30] [--ipv4|--ipv6] [--json]
   xm network speed HOST [--port N] [--seconds 1-30] [--streams 1-16] [--direction up|down] [--json]
   xm network history [--json]|compare BEFORE AFTER [--json]
+  xm unlock [--json]                     这台机器能用哪些服务（ChatGPT、Claude、Netflix…）
   xm hy2 buffer enable|disable|status [--json]
   xm mux status [--json]|enable [PORT] [--backend nginx|caddy]|disable|backend nginx|caddy|auto [NODE_IDS]
   xm mux route list|add NODE_ID SNI [BACKEND_PORT]|remove NODE_ID
@@ -368,6 +370,7 @@ main() {
     -V|--version|version) printf 'xray-manager %s\n' "$SBM_VERSION"; return 0;;
     tcp) shift; require_command jq; tcp_tuning_cli "$@"; return $?;;
     network) shift; require_command jq; network_cli "$@"; return $?;;
+    unlock) shift; unlock_cli "$@"; return $?;;
     update) shift; manager_update_cli "$@"; return $? ;;
     vps) shift; vps_cli "$@"; return $? ;;
     maintenance) shift; require_root; maintenance_cli "$@"; return $? ;;
