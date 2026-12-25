@@ -105,10 +105,12 @@ export_substore_links() {
     else log_warn "Sub-Store 链接已排除无法完整表达的节点：$id/$user_id；可导出原生 Xray JSON。"
       # Remember why, so status and the node list can say which nodes are missing from the subscription.
       reason=$( { node_substore_line "$id" "$user_id" >/dev/null; } 2>&1 | sed -e 's/\x1b\[[0-9;]*m//g' -e 's/^\[[A-Z ]*\] *//' | awk 'NF' | tail -n 1) || true
-      # port forwards have no client at all: nothing is missing from the subscription
-      [[ $(jq -r '.protocol' <<<"$node") =~ ^(direct|tunnel)$ ]] || printf '%s\t%s\t%s\n' "$id" "$user_id" "${reason:-分享链接无法表达这个节点}" >>"$excluded"
+      printf '%s\t%s\t%s\n' "$id" "$user_id" "${reason:-分享链接无法表达这个节点}" >>"$excluded"
     fi
+  # Port forwards have no client, and a WireGuard or MASQUE account belongs to
+  # one device: neither is missing from the subscription.
   done < <(jq -r --arg scope "${2:-local}" '.nodes[]? | select(.enabled==true)
+    | select(.protocol|IN("direct","tunnel","wireguard","masque")|not)
     | select($scope!="remote" or .substore_sync!="off")
     | . as $n | .users[] | select(.enabled==true) | [$n.id, .id, ($n|tojson)] | join("\u001f")' "$SBM_STATE")
   chmod 0600 "$tmp" "$excluded"

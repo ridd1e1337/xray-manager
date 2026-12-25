@@ -4,6 +4,11 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.91
+
+- WireGuard 和 MASQUE 节点不进 Sub-Store 是正常的，不再作为“订阅缺少节点”提示；机器上只有这类节点时，中心同步也不再报错。
+- 共用模块与 sb-manager 0.1.0-alpha.161 同步。
+
 ## 0.1.0-alpha.90
 
 - 适配 Xray 26.12.22：它不再接受旧写法的客户端配置（`vnext` / `servers`），以前导出的 Xray JSON 在新核心上无法启动。现在一律输出新写法，旧核心同样可用；已保存的自定义出站、出站订阅和节点扩展里的旧写法自动转换。
