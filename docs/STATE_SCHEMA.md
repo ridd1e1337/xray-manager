@@ -13,7 +13,7 @@ Simplified example:
 ```json
 {
   "schema_version": 2,
-  "manager_version": "0.1.0-alpha.88",
+  "manager_version": "0.1.0-alpha.89",
   "settings": {
     "log_level": "warn",
     "default_server_address": "",
@@ -24,8 +24,7 @@ Simplified example:
     "core_update_policy": "notify",
     "cloudflared_update_policy": "notify",
     "manager_auto_update": true,
-    "manager_update_minute": 47,
-    "xray_api_port": 10085
+    "manager_update_minute": 47
   },
   "tunnel": {"mode": "none"},
   "nginx_stream": {"enabled": false, "backend": "nginx", "listen": "::", "port": 443, "routes": []},
@@ -102,8 +101,7 @@ User secrets live in `secrets/users/<node>/<user>.json`, node secrets in
 
 `users[].limits` is optional. `expires_at` (epoch seconds), `quota_bytes`,
 `reset_day` (1–28, null = lifetime) and `ip_limit` apply to every protocol except
-socks/http/mixed/tunnel; counters come from the loopback Stats API on
-`settings.xray_api_port`. `suspended` is `null`, `quota`, `expired` or `ip`; while
+socks/http/mixed/tunnel; counters come from the Xray API. `suspended` is `null`, `quota`, `expired` or `ip`; while
 suspended the user has `enabled:false` and `resume_enabled` stores the state to
 restore. Per-user counters live in `/var/lib/xray-manager/user-usage.json`.
 

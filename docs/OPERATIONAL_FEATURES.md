@@ -273,7 +273,7 @@ sing-box、mihomo 时，无法完整表达的字段会跳过该节点并提示�
 证书）和 `--verify-name`；URI 导出为 `pcs`/`vcn`，sing-box 与 mihomo 无等价字段时
 跳过节点。Reality 客户端使用上游当前字段 `password`，旧 `publicKey` 仍可导入。
 
-Xray 配置固定启用仅回环的 Stats API 与 `statsUserUplink/Downlink/Online`。
+Xray 配置固定启用 unix socket 上的 API（统计与在线更新入站） 与 `statsUserUplink/Downlink/Online`。
 流量周期任务读取并清零计数器、累加到用户账本，再按到期、配额、在线 IP 暂停或
 恢复用户；Xray 重启前先收集计数器。暂停与恢复都经过完整候选校验和回滚，启用
 通知时发送事件。手动启用或停用用户会清除自动暂停标记。

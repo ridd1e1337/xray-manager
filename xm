@@ -185,7 +185,7 @@ sb_help_full() {
   xm firewall fail2ban|ufw [--listening] [--yes] [--dry-run]   --listening：连同正在对外使用的端口一起放行
 
   xm core check|update [VERSION]|capabilities|policy <manual|notify|patch|stable>|auto   Xray-core 管理
-  xm xray status|config [文件]|api-port PORT
+  xm xray status|config [文件]
   xm xray traffic [--json|reset]  Xray 入站/出站累计流量
   xm xray routing [--json]         查看 Xray 出站、负载均衡与路由
   xm xray outbound add TAG --json JSON|@FILE [--via TAG] | remove TAG | test [TAG]
@@ -669,7 +669,6 @@ main() {
           log_ok "Xray 配置已生成：${3:-$SBM_CONFIG}"
           ;;
         policy) core_set_policy "${3:?缺少策略}" ;;
-        api-port) (($# == 3)) || usage_die '用法：xm xray api-port PORT'; xray_set_api_port "$3" ;;
         routing) xray_routing_cli show "${3:-}" ;;
         outbound|balancer|route) shift 1; xray_routing_cli "$@" ;;
         warp) shift 2; xray_warp_cli "$@" ;;
@@ -682,7 +681,7 @@ main() {
             reset) xray_traffic_reset ;;
             *) usage_die '用法：xm xray traffic [--json|reset]' ;;
           esac ;;
-        *) usage_die '用法：xm xray status|update|config|policy <manual|notify|patch|stable>|api-port PORT|traffic|routing|outbound|warp|balancer|route|geo' ;;
+        *) usage_die '用法：xm xray status|update|config|policy <manual|notify|patch|stable>|traffic|routing|outbound|warp|balancer|route|geo' ;;
       esac
       ;;
     tools) shift; tools_cli "$@" ;;

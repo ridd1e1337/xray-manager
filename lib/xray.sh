@@ -325,7 +325,7 @@ xray_render_config() {
   if (( ${#rendered[@]} )); then inbounds=$(printf '%s\n' "${rendered[@]}" | jq -cs .) || return 1; else inbounds='[]'; fi
   local routing='{"outbounds":[{"tag":"direct","protocol":"freedom"}]}'
   if declare -F xray_routing_render >/dev/null 2>&1; then routing=$(xray_routing_render "$state") || return 1; fi
-  # Loopback-only Stats API for per-user traffic and online-IP limits.
+  # The API (private socket) reads per-user traffic and applies node changes.
   # Shared manager settings apply to both cores: log level and the direct
   # outbound's IP family preference.
   local loglevel ip_strategy
@@ -336,13 +336,14 @@ xray_render_config() {
     prefer_ipv6) ip_strategy=UseIPv6v4;; ipv4_only) ip_strategy=UseIPv4;; *) ip_strategy=UseIPv4v6;;
   esac
   routing=$(jq -c --arg s "$ip_strategy" '.outbounds |= map(if .tag=="direct" then .settings=((.settings // {})+{domainStrategy:$s}) else . end)' <<<"$routing") || return 1
-  jq -n --argjson access "$(jq -r '.settings.xray_access_log // false' "$state")" --argjson inbounds "$inbounds" --argjson routing "$routing" --arg loglevel "$loglevel" --arg api "127.0.0.1:$(jq -r '.settings.xray_api_port // 10085' "$state")" '{
+  jq -n --argjson access "$(jq -r '.settings.xray_access_log // false' "$state")" --argjson inbounds "$inbounds" --argjson routing "$routing" --arg loglevel "$loglevel" --arg api "$SBM_XRAY_API_SOCKET,0600" '{
     log:({loglevel:$loglevel} + (if $access then {} else {access:"none"} end)),
-    api:{tag:"api",listen:$api,services:["StatsService"]},
+    api:{tag:"api",services:["StatsService","HandlerService"]},
     stats:{},
     policy:{levels:{"0":{statsUserUplink:true,statsUserDownlink:true,statsUserOnline:true}},
       system:{statsInboundUplink:true,statsInboundDownlink:true,statsOutboundUplink:true,statsOutboundDownlink:true}},
-    inbounds:$inbounds} + $routing' >"$output" || return 1
+    inbounds:($inbounds + [{tag:"api-in",listen:$api,protocol:"dokodemo-door",settings:{address:"127.0.0.1"}}])}
+    + ($routing | .routing.rules=([{type:"field",inboundTag:["api-in"],outboundTag:"api"}] + (.routing.rules // [])))' >"$output" || return 1
   chmod 0640 "$output" && set_group_if_exists "$SBM_SERVICE_USER" "$output"
 }
 
@@ -406,6 +407,8 @@ RestrictSUIDSGID=true
 RestrictRealtime=true
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 ReadOnlyPaths=$SBM_ETC $SBM_LIB
+RuntimeDirectory=${SBM_CORE_RUNTIME_DIR#/run/}
+RuntimeDirectoryMode=0700
 
 [Install]
 WantedBy=multi-user.target
@@ -416,9 +419,74 @@ EOF_UNIT
       setcap cap_net_bind_service=+ep "$(readlink -f "$SBM_XRAY_BIN")" || {
         log_error '无法授予 Xray 低端口能力，未切换为 root 服务。'; return 1;
       }
-      write_openrc_supervised_service "$unit" 'xray-manager xray' 'xray-manager Xray-core service' /usr/bin/env "XRAY_LOCATION_ASSET=$SBM_XRAY_ASSET_DIR $SBM_XRAY_BIN run -config $SBM_CONFIG" "$SBM_SERVICE_USER" "$SBM_XRAY_LOG" "$SBM_XRAY_ERROR_LOG" 'after firewall' || return 1 ;;
+      write_openrc_supervised_service "$unit" 'xray-manager xray' 'xray-manager Xray-core service' /bin/sh "$SBM_LIB/libexec/xray_run.sh $SBM_XRAY_API_SOCKET $SBM_XRAY_ASSET_DIR $SBM_XRAY_BIN $SBM_CONFIG" "$SBM_SERVICE_USER" "$SBM_XRAY_LOG" "$SBM_XRAY_ERROR_LOG" 'after firewall' '' "$SBM_VAR" \
+        "checkpath --directory --mode 0700 --owner $SBM_SERVICE_USER:$SBM_SERVICE_USER $SBM_CORE_RUNTIME_DIR" || return 1 ;;
     *) log_error 'Xray 需要 systemd 或 OpenRC。'; return 1 ;;
   esac
+}
+
+xray_api() {
+  XRAY_LOCATION_ASSET="${SBM_XRAY_ASSET_DIR:-$SBM_VAR/xray-assets}" "$SBM_XRAY_BIN" api "$1" -s "unix://$SBM_XRAY_API_SOCKET" -t 5 "${@:2}"
+}
+
+xray_program_sum() { service_inputs_sum "$SBM_XRAY_SERVICE" "$SBM_XRAY_BIN"; }
+
+xray_running_record() (
+  umask 077
+  jq -n --arg program "$(xray_program_sum)" --slurpfile config "$SBM_CONFIG" '{program:$program,config:$config[0]}' >"$SBM_XRAY_RUNNING.new" \
+    && mv -f "$SBM_XRAY_RUNNING.new" "$SBM_XRAY_RUNNING"
+)
+
+# Replace inbounds in the running process. PLAN: {remove:[tag],cut:[port],add:[inbound]}.
+# Xray keeps the established connections of a removed inbound, so ports whose
+# credentials were withdrawn are cut here, while nothing listens on them.
+xray_hot_swap() (
+  local plan=$1 dir log="$SBM_RUN/xray-hot.log" port
+  local -a tags=()
+  dir=$(mktemp -d "$SBM_RUN/xray-hot.XXXXXX") || return 1
+  trap 'rm -rf -- "$dir"' EXIT
+  chmod 0700 "$dir" && jq '{inbounds:.add}' <<<"$plan" >"$dir/add.json" || return 1
+  mapfile -t tags < <(jq -r '.remove[]' <<<"$plan")
+  if (( ${#tags[@]} )); then xray_api rmi "${tags[@]}" >"$log" 2>&1 || return 1; fi
+  while IFS= read -r port; do
+    [[ "$port" =~ ^[0-9]+$ ]] && command_exists ss || return 1
+    ss -K -Htn state established "( sport = :$port )" >/dev/null 2>&1 || return 1
+    [[ -z $(ss -Htn state established "( sport = :$port )") ]] || return 1
+  done < <(jq -r '.cut[]' <<<"$plan")
+  jq -e '.add|length==0' <<<"$plan" >/dev/null || xray_api adi "$dir/add.json" >"$log" 2>&1 || return 1
+)
+
+# Apply a configuration that differs from the running one only in its inbounds
+# without a restart, so other nodes keep their connections. Any failure makes
+# the caller restart Xray, which always ends in the configuration on disk.
+xray_hot_apply() {
+  local plan
+  [[ -S "$SBM_XRAY_API_SOCKET" && -s "$SBM_XRAY_RUNNING" ]] && service_active "$SBM_XRAY_SERVICE" || return 1
+  [[ $(jq -r '.program' "$SBM_XRAY_RUNNING") == "$(xray_program_sum)" ]] || return 1
+  plan=$(jq -c --slurpfile new "$SBM_CONFIG" '
+    def bytag: map({key:.tag,value:.})|from_entries;
+    def people: [(.settings // {})|(.clients,.users,.accounts)|arrays|.[]];
+    def rest: (.settings // {})|del(.clients,.users,.accounts);
+    .config as $o | $new[0] as $n
+    | if ($o|del(.inbounds)) != ($n|del(.inbounds)) or any(($o.inbounds+$n.inbounds)[]; .tag==null) then empty else
+        ($o.inbounds|bytag) as $a | ($n.inbounds|bytag) as $b
+        | if $a==$b or $a["api-in"]!=$b["api-in"] or ($b|length)!=($n.inbounds|length) then empty else
+            {remove:[$a|keys[] as $t|select($a[$t]!=$b[$t])|$t],
+             cut:[$a|keys[] as $t|$a[$t] as $x|$b[$t] as $y|select($x!=$y)
+               |select($y==null or ($x|rest)!=($y|rest) or (($x|people)-($y|people)|length)>0)|$x.port],
+             add:[$n.inbounds[]|select(.!=$a[.tag])]}
+          end end' "$SBM_XRAY_RUNNING") || return 1
+  [[ -n "$plan" ]] && xray_hot_swap "$plan" && service_active "$SBM_XRAY_SERVICE" && xray_running_record
+}
+
+# A renewed certificate: reload it into the nodes that use it.
+core_cert_updated() {
+  local plan
+  plan=$(jq -c --arg dir "$SBM_CERTS/$1/" '
+    [.inbounds[]|select(any(.. | strings; startswith($dir)))] | {remove:map(.tag),cut:[],add:.}' "$SBM_CONFIG") || return 1
+  jq -e '.add|length>0' <<<"$plan" >/dev/null || return 0
+  if [[ -S "$SBM_XRAY_API_SOCKET" ]] && xray_hot_swap "$plan"; then return 0; fi
+  xray_service_reconcile 1
 }
 
 xray_service_reconcile() {
@@ -433,12 +501,15 @@ xray_service_reconcile() {
   fi
   [[ -x "$SBM_XRAY_BIN" && -s "$SBM_XRAY_CONFIG" ]] || { log_error 'Xray 程序或 VLESS 配置缺失。'; return 1; }
   if [[ "$restart" == 0 ]] && service_active "$SBM_XRAY_SERVICE"; then return 0; fi
+  xray_write_service "$(init_system)" && service_reload_manager && service_enable "$SBM_XRAY_SERVICE" || return 1
+  if xray_hot_apply; then log_info '只更新了有变化的节点，其他节点的连接不受影响。'; return 0; fi
   # Restarting drops in-memory counters; fold them into the ledger first.
   if declare -F user_usage_collect_unlocked >/dev/null 2>&1; then user_usage_collect_unlocked || true; fi
-  xray_write_service "$(init_system)" && service_reload_manager && service_enable "$SBM_XRAY_SERVICE" || return 1
+  rm -f "$SBM_XRAY_RUNNING"
   service_restart "$SBM_XRAY_SERVICE" && service_wait_active "$SBM_XRAY_SERVICE" 20 2 || {
     service_failure_report "$SBM_XRAY_SERVICE"; return 1;
   }
+  xray_running_record || log_warn '未能记录 Xray 的运行配置，下次改动节点会重启 Xray。'
 }
 
 xray_render_validate() (

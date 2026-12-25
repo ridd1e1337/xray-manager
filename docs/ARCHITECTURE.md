@@ -84,7 +84,8 @@ service user differ from sb-manager so both managers can run on one host.
 - `generated/config.json`: contains credentials, readable by root and the service group.
 - `certs/`: private keys `0640` for the service group.
 - `exports/`, backups, subscriptions: `0600`; they contain credentials.
-- The Stats API listens only on `127.0.0.1`; ordinary operations never change the
+- The Xray API is a unix socket in `/run/xray-manager-api` (0700), never a port: it can
+  change inbounds, and a loopback port could be reached through a proxy node; ordinary operations never change the
   host firewall (only explicit `xm vps init` / `--init-vps` does).
 
 ## Runtime files
@@ -95,3 +96,17 @@ Temporary files use `mktemp` inside these directories with traps; scratch files 
 by an aborted operation (older than ten minutes) are removed whenever the manager
 lock is taken. Logs and caches are kept for about a day. `xm uninstall --purge`
 removes all of it.
+
+## Avoiding restarts
+
+A core restart cuts every connection, so nothing restarts it unless its program,
+unit or configuration changed. `setup.sh` takes `service_inputs_sum` before and
+after an update and only stops what differs; `tunnel_reconcile` and
+`nginx_stream_reconcile` work the same way, and the Nginx entrance is reloaded
+when only its routes changed. `core_cert_updated` (`lib/xray.sh`) says what a renewed certificate needs: a swap of the
+inbounds that use it.
+
+`xray_hot_apply` compares the new configuration with `/var/lib/xray-manager/xray-running.json`,
+written after every successful start. When only inbounds differ it removes and
+adds just those through the API, and cuts the connections of ports whose
+credentials were withdrawn. Anything else, or any failure, restarts Xray.

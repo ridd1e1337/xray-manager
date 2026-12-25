@@ -9,16 +9,13 @@
 # renderer and exporter already excludes it, and `.limits.resume_enabled`
 # remembers the operator's intent for automatic recovery.
 
-user_limits_default_api_port() { jq -r '.settings.xray_api_port // 10085' "${1:-$SBM_STATE}"; }
 
 user_limits_key() { printf '%s:%s\n' "$1" "$2"; }
 
 user_limits_validate_state() {
   jq -e '
     def int_or_null($min;$max): .==null or (type=="number" and floor==. and .>=$min and .<=$max);
-    ((.settings.xray_api_port // 10085)|type=="number" and floor==. and .>=1 and .<=65535)
-    and ((.settings.xray_api_port // 10085) as $api | all(.nodes[]?; .port!=$api))
-    and all(.nodes[]?; . as $node | all(.users[]?; (.limits // null) as $l |
+    all(.nodes[]?; . as $node | all(.users[]?; (.limits // null) as $l |
       $l==null or ($l|type=="object"
         and (.quota_bytes|int_or_null(1;9000000000000000))
         and ((.reset_period // "month")|IN("day","week","month"))
@@ -31,7 +28,7 @@ user_limits_validate_state() {
         and ((.suspended_until // null)|int_or_null(1;253402300799))
         and ((.resume_enabled // false)|type=="boolean")
         and (((.quota_bytes==null and .ip_limit==null)) or ($node.protocol|IN("socks","http","mixed")|not)))))
-  ' "$1" >/dev/null || { log_error '用户限额状态无效：流量配额与在线 IP 限制不适用于 SOCKS/HTTP，且节点端口不能与 Xray 统计 API 端口相同（xm xray api-port）。'; return 1; }
+  ' "$1" >/dev/null || { log_error '用户限额状态无效：流量配额与在线 IP 限制不适用于 SOCKS/HTTP。'; return 1; }
 }
 
 user_usage_validate() {
@@ -71,7 +68,9 @@ user_limits_xray_ready() {
 }
 
 user_limits_xray_api() {
-  "$SBM_XRAY_BIN" api "$1" -s "127.0.0.1:$(user_limits_default_api_port)" -t 5 "${@:2}" 2>/dev/null
+  if [[ -S "$SBM_XRAY_API_SOCKET" ]]; then xray_api "$@" 2>/dev/null
+  # Xray started by 0.1.0-alpha.88 or older, until its next restart.
+  else "$SBM_XRAY_BIN" api "$1" -s "127.0.0.1:$(jq -r '.settings.xray_api_port // 10085' "$SBM_STATE")" -t 5 "${@:2}" 2>/dev/null; fi
 }
 
 # Read and reset Xray's per-user counters, then add the deltas to the ledger.
@@ -85,7 +84,7 @@ user_usage_collect_unlocked() {
   stats=$(jq -c '
     def bucket($kind):
       [(.stat // [])[] | (.name|split(">>>")) as $p
-        | select(($p|length)==4 and $p[0]==$kind and $p[2]=="traffic")
+        | select(($p|length)==4 and $p[0]==$kind and $p[2]=="traffic" and ($p[1]|IN("api","api-in")|not))
         | {key:($p[1]|sub("@";":")),dir:$p[3],value:((.value // 0)|tonumber)}]
       | group_by(.key) | map({key:.[0].key,value:{
           up:([.[]|select(.dir=="uplink").value]|add // 0),

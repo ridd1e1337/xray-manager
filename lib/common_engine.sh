@@ -8,7 +8,7 @@ SBM_LIB="${SBM_LIB:-${SBM_PREFIX}/lib/xray-manager}"
 SBM_BIN_DIR="${SBM_BIN_DIR:-${SBM_PREFIX}/bin}"
 if [[ -z ${SBM_VERSION:-} ]]; then
   if [[ -r "$SBM_LIB/VERSION" ]]; then SBM_VERSION=$(tr -d '[:space:]' <"$SBM_LIB/VERSION" 2>/dev/null || true); fi
-  SBM_VERSION=${SBM_VERSION:-0.1.0-alpha.88}
+  SBM_VERSION=${SBM_VERSION:-0.1.0-alpha.89}
 fi
 SBM_ETC="${SBM_ETC:-/etc/xray-manager}"
 SBM_VAR="${SBM_VAR:-/var/lib/xray-manager}"
@@ -37,6 +37,12 @@ SBM_CLOUDFLARED_BIN="${SBM_CLOUDFLARED_BIN:-${SBM_BIN_DIR}/cloudflared}"
 SBM_SERVICE="${SBM_SERVICE:-xm-xray.service}"
 SBM_XRAY_SERVICE="$SBM_SERVICE"
 SBM_XRAY_CONFIG="$SBM_CONFIG"
+# Xray's API may change inbounds, so it listens on a socket only root and the
+# service user can open: a loopback port could be reached through a proxy node.
+SBM_CORE_RUNTIME_DIR="${SBM_CORE_RUNTIME_DIR:-/run/xray-manager-api}"
+SBM_XRAY_API_SOCKET="$SBM_CORE_RUNTIME_DIR/api.sock"
+# The program and configuration the running process has; see xray_hot_apply.
+SBM_XRAY_RUNNING="${SBM_XRAY_RUNNING:-$SBM_VAR/xray-running.json}"
 SBM_XRAY_LOG="${SBM_XRAY_LOG:-$SBM_LOG_DIR/xray.log}"
 SBM_XRAY_ERROR_LOG="${SBM_XRAY_ERROR_LOG:-$SBM_LOG_DIR/xray.err.log}"
 # What the modules shared with sb-manager (shared-files.txt there) call the

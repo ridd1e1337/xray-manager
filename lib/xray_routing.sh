@@ -9,7 +9,7 @@
 # `xray run -test` before installation.
 
 SBM_XRAY_OUTBOUNDS_SECRET="${SBM_XRAY_OUTBOUNDS_SECRET:-$SBM_SECRETS/xray-outbounds.json}"
-XRAY_RESERVED_TAGS='["direct","block","api"]'
+XRAY_RESERVED_TAGS='["direct","block","api","api-in"]'
 
 xray_outbounds_read() {
   if [[ -s "$SBM_XRAY_OUTBOUNDS_SECRET" ]]; then jq -c '.' "$SBM_XRAY_OUTBOUNDS_SECRET"
