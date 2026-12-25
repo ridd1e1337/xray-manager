@@ -4,6 +4,12 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.88
+
+- `xm firewall ufw --listening`：启用 UFW 前先放行本机正在对外使用的所有端口，现有服务不会中断；配合 `--dry-run` 可先看清单。
+- 面板可以直接处理脚本报告的问题：`xm panel schema` 新增 `fixes`，按问题代码给出处理命令。
+- 修复：`xm firewall status` 把未启用的 UFW 显示成运行中。
+
 ## 0.1.0-alpha.87
 
 - 一键搭建的「VLESS + XHTTP」节点默认带请求混淆：会话 ID、序号和填充都放进 Cookie，键名每个节点随机，请求路径固定不变。
