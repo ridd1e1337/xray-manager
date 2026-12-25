@@ -4,6 +4,11 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.94
+
+- 修复 `xm unlock` 提示「未知命令」，以及旧版 jq（1.5 / 1.6）上检测出错。
+- 修复旧版 jq（1.5 / 1.6）上「证书状态」和「网站共用 443」报错。
+
 ## 0.1.0-alpha.93
 
 - 新增 `xm unlock`：检测这台机器能不能用 ChatGPT、Claude、Gemini、Netflix、YouTube Premium、TikTok。

@@ -242,7 +242,7 @@ sb_help_full() {
 EOF_HELP
 }
 
-SBM_HELP_TOPICS='status node panel quick user share export subscription substore tunnel cert traffic notify health tcp bbr hy2 network vps firewall mux caddy maintenance settings core xray openlist reality update cloudflared deps acme config tools logs restart uninstall'
+SBM_HELP_TOPICS='status node panel quick user share export subscription substore tunnel cert traffic notify health tcp bbr hy2 network unlock vps firewall mux caddy maintenance settings core xray openlist reality update cloudflared deps acme config tools logs restart uninstall'
 
 sb_help_overview() {
   cat <<EOF_OVERVIEW
@@ -262,7 +262,7 @@ xray-manager ${SBM_VERSION}：状态驱动的 Xray-core 多协议管理器
 
 节点与客户端：export  subscription  substore  tunnel  cert
 流量与监控：  traffic  notify  health  probe
-网络调优：    tcp  bbr  hy2  network
+网络调优：    tcp  bbr  hy2  network  unlock
 服务器与网站：vps  firewall  mux  caddy  openlist  reality  maintenance  settings
 核心与维护：  core  xray  tools  cloudflared  deps  acme  config
 重启与卸载：  restart  uninstall
