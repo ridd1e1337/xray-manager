@@ -116,7 +116,7 @@ sb_help_full() {
                  [--days N|--expire-at UTC|--expire-after-first-use N|--no-expiry]
                  [--reset-period day|week|month] [--ip-limit N|unlimited] [--clear]
   xm user stats [NODE_ID] [--json] | reset-usage <NODE_ID> <USER_ID> | tick
-  xm share <ID> [--user USER_ID] [--qr]
+  xm share <ID> [--user USER_ID] [--qr|--json]
   xm share all
   xm export outbounds
   xm subscription create [7d|never] [mixed|tun|xray|mihomo] [--live] [--user NODE_ID:USER_ID] [--base-url HTTPS_URL]
@@ -495,12 +495,16 @@ main() {
       esac
       ;;
     share)
-      local id=${2:-all} qr=0 user_id='' arg
+      local id=${2:-all} qr=0 json=0 user_id='' arg
       shift 2 || true
       while (($#)); do
-        case "$1" in --qr) qr=1; shift;; --user) user_id=${2:?缺少用户 ID}; shift 2;; *) die "未知分享参数：$1";; esac
+        case "$1" in --qr) qr=1; shift;; --json) json=1; shift;; --user) user_id=${2:?缺少用户 ID}; shift 2;; *) die "未知分享参数：$1";; esac
       done
-      [[ "$id" == all ]] && node_share_all || node_share "$id" "$qr" "$user_id"
+      if (( json )); then
+        [[ "$id" != all ]] || die '--json 需要指定一个节点。'
+        node_share_json "$id" "$user_id"
+      elif [[ "$id" == all ]]; then node_share_all
+      else node_share "$id" "$qr" "$user_id"; fi
       ;;
     export)
       case ${2:-outbounds} in

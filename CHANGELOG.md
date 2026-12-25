@@ -4,6 +4,11 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.92
+
+- `xm share ID --json`：一次给出分享链接和各客户端配置文件的内容，面板的分享窗口用它显示二维码和下载按钮。
+- 共用模块与 sb-manager 0.1.0-alpha.162 同步。
+
 ## 0.1.0-alpha.91
 
 - WireGuard 和 MASQUE 节点不进 Sub-Store 是正常的，不再作为“订阅缺少节点”提示；机器上只有这类节点时，中心同步也不再报错。
