@@ -27,6 +27,10 @@ For every completed change, increment `VERSION`, synchronize the fallback and cu
 
 Treat backups, exports, API tokens, node credentials, and private keys as secrets. Never commit generated configs or runtime data. Verify downloaded artifacts and retain least-privilege service settings. Ordinary installation and node operations must not automatically alter host firewalls. Explicit VPS initialization (`xm vps init` or installer `--init-vps`) installs Caddy/UFW/Fail2ban and opens 22/TCP, 80/TCP, 443/TCP and 443/UDP while preserving the current SSH port and existing rules.
 
+## Guests
+
+`xm guest` (`lib/guest.sh`, shared; `lib/guest_engine.sh`, per core) is what the panel's 「分享」 page gives each friend credentials of their own with; the rules are in sb-manager's `AGENTS.md`. Here a guest's traffic is the running totals of its users `NODE:guest-ID` in the user ledger (`lib/user_limits.sh`) plus what Xray's Stats API has counted since the last collection; `guest_epoch` in that ledger tells the panel when the totals started again.
+
 ## Files Shared With sb-manager
 
 The modules listed in `shared-files.txt` of the sbmanager repository (their second line says so) are generated copies: never edit them here. Change the file in `../sbmanager` and run `./sync-shared.sh` there; it rewrites this repository's copy with the product names replaced. `./sync-shared.sh --check` in sbmanager must report no difference before committing here. Everything else in this repository is edited here as usual; `lib/common.sh` sets `SBM_CORE_LABEL`, `SBM_CORE_BIN`, `SBM_CORE_LOG` and `SBM_CORE_ERROR_LOG`, which the shared modules use to refer to Xray.

@@ -59,6 +59,7 @@ source "$SBM_LIB/lib/tunnel_routes.sh"
 source "$SBM_LIB/lib/subscription.sh"
 source "$SBM_LIB/lib/substore.sh"
 source "$SBM_LIB/lib/substore_remote.sh"
+source "$SBM_LIB/lib/guest.sh"
 source "$SBM_LIB/lib/bbr.sh"
 source "$SBM_LIB/lib/hysteria2_tuning.sh"
 source "$SBM_LIB/lib/tcp_tuning.sh"
@@ -197,6 +198,7 @@ sb_help_full() {
   xm xray balancer set TAG --selectors a,b [--strategy random|roundRobin|leastPing|leastLoad] [--fallback TAG] | remove TAG
   xm xray route add [--node ID] [--user NODE:USER] [--domain domain:x|geosite:cn] [--ip CIDR|geoip:cn] [--network tcp|udp] [--port P] --to TAG|balancer:TAG
   xm xray route remove INDEX | default direct|TAG|balancer:TAG | test DOMAIN|IP[:PORT]
+  xm guest list [--json] [--label 前缀] | apply < 名单.json   分享用户：网页面板「分享」页给每个朋友下发的独立密码，按人计流量；名单由面板维护
   xm tools uuid|x25519|wg|mldsa65|mlkem768|vlessenc|ech DOMAIN   用当前 Xray 生成密钥/参数
   xm tools reality-check DOMAIN    检查网站是否适合作为 REALITY 目标
   xm tools cert-hash FILE|HOST[:PORT]  证书 SHA-256（用于 --pinned-cert-sha256）
@@ -242,7 +244,7 @@ sb_help_full() {
 EOF_HELP
 }
 
-SBM_HELP_TOPICS='status node panel quick user share export subscription substore tunnel cert traffic notify health tcp bbr hy2 network unlock vps firewall mux caddy maintenance settings core xray openlist reality update cloudflared deps acme config tools logs restart uninstall'
+SBM_HELP_TOPICS='status node panel quick user share export subscription substore tunnel cert traffic notify health tcp bbr hy2 network unlock vps firewall mux caddy maintenance settings core xray openlist reality update cloudflared deps acme config guest tools logs restart uninstall'
 
 sb_help_overview() {
   cat <<EOF_OVERVIEW
@@ -260,7 +262,7 @@ xray-manager ${SBM_VERSION}：状态驱动的 Xray-core 多协议管理器
   update        更新管理脚本与受管 Caddy
   logs          查看运行日志
 
-节点与客户端：export  subscription  substore  tunnel  cert
+节点与客户端：export  subscription  substore  tunnel  cert  guest
 流量与监控：  traffic  notify  health  probe
 网络调优：    tcp  bbr  hy2  network  unlock
 服务器与网站：vps  firewall  mux  caddy  openlist  reality  maintenance  settings
@@ -692,6 +694,7 @@ main() {
       esac
       ;;
     tools) shift; tools_cli "$@" ;;
+    guest) shift; guest_cli "$@" ;;
     openlist)
       local action=${2:-status}
       case "$action" in

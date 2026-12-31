@@ -356,10 +356,12 @@ user_stats_json() {
     while IFS= read -r key; do
       [[ -n "$key" ]] || continue
       online=$(jq -c --arg key "$key" --argjson ips "$(user_limits_online_ips "$key")" '.[$key]=$ips' <<<"$online")
-    done < <(jq -r --arg f "$filter" '.nodes[]? | select((.protocol|IN("socks","http","mixed")|not) and ($f=="" or .id==$f)) | .id as $n | .users[] | select(.enabled) | "\($n):\(.id)"' "$SBM_STATE")
+    done < <(jq -r --arg f "$filter" '.nodes[]? | select((.protocol|IN("socks","http","mixed")|not) and ($f=="" or .id==$f)) | .id as $n | .users[] | select(.enabled and (.id|startswith("guest-")|not)) | "\($n):\(.id)"' "$SBM_STATE")
   fi
+  # Guests (guest.sh) are managed from the panel's 分享 page and listed by `guest list`.
   jq --arg f "$filter" --argjson usage "$usage" --argjson online "$online" '[
     .nodes[]? | select($f=="" or .id==$f) | .id as $n | .protocol as $p | .users[] |
+    select(.id|startswith("guest-")|not) |
     ("\($n):\(.id)") as $key | ($usage[$key] // {}) as $u |
     {node:$n,user:.id,name,protocol:$p,enabled,
      upload_bytes:($u.upload_bytes // 0),download_bytes:($u.download_bytes // 0),

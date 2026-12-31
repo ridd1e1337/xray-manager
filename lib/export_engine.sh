@@ -23,10 +23,12 @@ _node_share_uri() {
   local id=$1 user_id=${2:-} node user secret node_secret='{}' protocol
   node=$(state_get_node "$id"); [[ -n "$node" ]] || die "节点不存在：$id"
   if declare -F nginx_stream_public_node >/dev/null 2>&1; then node=$(nginx_stream_public_node "$node"); fi
-  [[ -n "$user_id" ]] || user_id=$(jq -r 'first(.users[] | select(.enabled==true) | .id) // empty' <<<"$node")
+  [[ -n "$user_id" ]] || user_id=$(jq -r 'first(.users[] | select(.enabled==true and (.id|startswith("guest-")|not)) | .id) // empty' <<<"$node")
   [[ -n "$user_id" ]] || die "节点没有启用用户：$id"
   user=$(state_get_user "$id" "$user_id"); secret=$(jq -s '.[0]+.[1]' <(printf '%s\n' "$user") <(state_get_user_secret "$id" "$user_id"))
   [[ ! -r $(state_secret_path "$id") ]] || node_secret=$(state_get_secret "$id")
+  # A guest's link says which machine it is on: the panel's label comes first (guest.sh).
+  [[ "$user_id" != guest-* || -z "${SBM_LINK_LABEL:-}" ]] || node=$(jq -c --arg l "$SBM_LINK_LABEL" '.name=$l+(.name // .id)' <<<"$node")
   protocol=$(jq -r '.protocol' <<<"$node")
   case "$protocol" in
     vmess-ws-cf) protocol_vmess_share "$node" "$secret" "$node_secret" ;;
@@ -44,7 +46,7 @@ node_client_outbound() {
   local id=$1 user_id=${2:-} node user secret node_secret='{}' protocol outbound tag override
   node=$(state_get_node "$id"); [[ -n "$node" ]] || die "节点不存在：$id"
   if declare -F nginx_stream_public_node >/dev/null 2>&1; then node=$(nginx_stream_public_node "$node"); fi
-  [[ -n "$user_id" ]] || user_id=$(jq -r 'first(.users[] | select(.enabled==true) | .id) // empty' <<<"$node")
+  [[ -n "$user_id" ]] || user_id=$(jq -r 'first(.users[] | select(.enabled==true and (.id|startswith("guest-")|not)) | .id) // empty' <<<"$node")
   [[ -n "$user_id" ]] || die "节点没有启用用户：$id"
   user=$(state_get_user "$id" "$user_id"); secret=$(jq -s '.[0]+.[1]' <(printf '%s\n' "$user") <(state_get_user_secret "$id" "$user_id"))
   [[ ! -r $(state_secret_path "$id") ]] || node_secret=$(state_get_secret "$id")
@@ -70,7 +72,7 @@ node_client_outbound() {
 node_substore_line() {
   local id=$1 user_id=${2:-} node
   node=$(state_get_node "$id"); [[ -n "$node" ]] || die "节点不存在：$id"
-  [[ -n "$user_id" ]] || user_id=$(jq -r 'first(.users[] | select(.enabled==true) | .id) // empty' <<<"$node")
+  [[ -n "$user_id" ]] || user_id=$(jq -r 'first(.users[] | select(.enabled==true and (.id|startswith("guest-")|not)) | .id) // empty' <<<"$node")
   [[ -n "$user_id" ]] || die "节点没有启用用户：$id"
   node_share_uri "$id" "$user_id"
 }
@@ -112,7 +114,7 @@ export_substore_links() {
   done < <(jq -r --arg scope "${2:-local}" '.nodes[]? | select(.enabled==true)
     | select(.protocol|IN("direct","tunnel","wireguard","masque")|not)
     | select($scope!="remote" or .substore_sync!="off")
-    | . as $n | .users[] | select(.enabled==true) | [$n.id, .id, ($n|tojson)] | join("\u001f")' "$SBM_STATE")
+    | . as $n | .users[] | select(.enabled==true and (.id|startswith("guest-")|not)) | [$n.id, .id, ($n|tojson)] | join("\u001f")' "$SBM_STATE")
   chmod 0600 "$tmp" "$excluded"
   mv "$tmp" "$output"
   mv "$excluded" "$(dirname "$output")/substore.excluded"
@@ -122,7 +124,7 @@ node_share() {
   local id=$1 qr=${2:-0} user_id=${3:-} out_dir node protocol
   node=$(state_get_node "$id"); [[ -n "$node" ]] || die "节点不存在：$id"
   if declare -F nginx_stream_public_node >/dev/null 2>&1; then node=$(nginx_stream_public_node "$node"); fi
-  [[ -n "$user_id" ]] || user_id=$(jq -r 'first(.users[] | select(.enabled==true) | .id) // empty' <<<"$node")
+  [[ -n "$user_id" ]] || user_id=$(jq -r 'first(.users[] | select(.enabled==true and (.id|startswith("guest-")|not)) | .id) // empty' <<<"$node")
   [[ -n "$user_id" ]] || die "节点没有启用用户：$id"
   state_user_exists "$id" "$user_id" || die "用户不存在：$id/$user_id"
   protocol=$(jq -r '.protocol' <<<"$node")
@@ -157,7 +159,7 @@ node_share_all() (
     while IFS= read -r user_id; do
       if uri=$(node_share_uri "$id" "$user_id"); then printf '%s\n' "$uri" >>"$tmp" || return 1
       else log_warn "链接文件已排除无法完整表达的节点：$id/$user_id。"; fi
-    done < <(jq -r '.users[] | select(.enabled==true) | .id' <<<"$node")
+    done < <(jq -r '.users[] | select(.enabled==true and (.id|startswith("guest-")|not)) | .id' <<<"$node")
   done < <(jq -c '.nodes[]? | select(.enabled==true)' "$SBM_STATE")
   chmod 0600 "$tmp" && mv "$tmp" "$file" || return 1
   # Old sb-manager exports may have left a Snell Surge file behind.
@@ -197,7 +199,7 @@ export_client_config() {
         continue
       fi
       outbounds=$(jq -c --argjson x "$ob" '. + ($x | if type=="array" then . else [.] end)' <<<"$outbounds")
-    done < <(jq -r --arg user "$selected_user" '.users[] | select(if $user=="" then .enabled==true else .id==$user end) | .id' <<<"$node")
+    done < <(jq -r --arg user "$selected_user" '.users[] | select(if $user=="" then .enabled==true and (.id|startswith("guest-")|not) else .id==$user end) | .id' <<<"$node")
   done < <(jq -c --arg id "$selected_node" '.nodes[]? | select(if $id=="" then .enabled==true else .id==$id end)' "$SBM_STATE")
   [[ "$outbounds" != '[]' ]] || { log_error '没有可导出的 sing-box 节点，请使用原生 Xray 或兼容的 mihomo。'; return 1; }
   final=$(jq -r 'first(.[]?.tag) // "direct"' <<<"$outbounds")
@@ -233,7 +235,7 @@ node_xray_client_outbound() {
   local id=$1 user_id=${2:-} node user secret node_secret='{}' outbound
   node=$(state_get_node "$id") || return 1
   if [[ $(jq -r '.protocol // ""' <<<"$node") == masque ]]; then
-    [[ -n "$user_id" ]] || user_id=$(jq -r 'first(.users[]|select(.enabled)|.id) // empty' <<<"$node")
+    [[ -n "$user_id" ]] || user_id=$(jq -r 'first(.users[]|select(.enabled and (.id|startswith("guest-")|not))|.id) // empty' <<<"$node")
     jq -n --argjson n "$node" --argjson u "$(state_get_user_secret "$id" "$user_id")" --arg tag "proxy-$id-$user_id" '
       {tag:$tag,protocol:"masque",settings:{address:$n.server_address,port:$n.port},
        streamSettings:{network:"masque",masqueSettings:{path:"/.well-known/masque/ip/{target}/{ipproto}/",user:($n.id+"@"+"'"$user_id"'"),pass:$u.password},
@@ -241,7 +243,7 @@ node_xray_client_outbound() {
     return $?
   fi
   if [[ $(jq -r '.protocol // ""' <<<"$node") == wireguard ]]; then
-    [[ -n "$user_id" ]] || user_id=$(jq -r 'first(.users[]|select(.enabled)|.id) // empty' <<<"$node")
+    [[ -n "$user_id" ]] || user_id=$(jq -r 'first(.users[]|select(.enabled and (.id|startswith("guest-")|not))|.id) // empty' <<<"$node")
     wireguard_client_profile "$id" "$user_id" | jq --arg tag "proxy-$id-$user_id" '{tag:$tag,protocol:"wireguard",settings:{
       secretKey:.private_key,address:[.address+"/32"],mtu:.mtu,noKernelTun:true,domainStrategy:"ForceIP",
       peers:[{publicKey:.server_public_key,endpoint:((if (.server|contains(":")) then "[\(.server)]" else .server end)+":"+(.port|tostring)),allowedIPs:["0.0.0.0/0","::/0"],keepAlive:25}]}}'
@@ -249,7 +251,7 @@ node_xray_client_outbound() {
   fi
   case "$(jq -r '.protocol // ""' <<<"$node")" in
     hysteria2|socks|http|mixed)
-      [[ -n "$user_id" ]] || user_id=$(jq -r 'first(.users[]|select(.enabled)|.id) // empty' <<<"$node")
+      [[ -n "$user_id" ]] || user_id=$(jq -r 'first(.users[]|select(.enabled and (.id|startswith("guest-")|not))|.id) // empty' <<<"$node")
       [[ -n "$user_id" ]] || return 1
       [[ ! -r "$(state_secret_path "$id")" ]] || node_secret=$(state_get_secret "$id") || return 1
       jq -n --argjson n "$node" --argjson u "$(state_get_user_secret "$id" "$user_id")" --argjson s "$node_secret" --arg tag "proxy-$id-$user_id" '
@@ -267,7 +269,7 @@ node_xray_client_outbound() {
   esac
   [[ -n "$node" ]] && xray_stream_protocol "$(jq -r '.protocol' <<<"$node")" || { log_warn "节点 $id 的协议没有 Xray 客户端配置。"; return 1; }
   if declare -F nginx_stream_public_node >/dev/null 2>&1; then node=$(nginx_stream_public_node "$node") || return 1; fi
-  [[ -n "$user_id" ]] || user_id=$(jq -r 'first(.users[]|select(.enabled)|.id) // empty' <<<"$node")
+  [[ -n "$user_id" ]] || user_id=$(jq -r 'first(.users[]|select(.enabled and (.id|startswith("guest-")|not))|.id) // empty' <<<"$node")
   [[ -n "$user_id" ]] || return 1
   user=$(state_get_user "$id" "$user_id") || return 1
   [[ -n "$user" ]] || return 1
@@ -283,7 +285,7 @@ node_mihomo_client_outbound() {
   node=$(state_get_node "$id") || return 1
   [[ -n "$node" ]] || return 1
   if declare -F nginx_stream_public_node >/dev/null 2>&1; then node=$(nginx_stream_public_node "$node") || return 1; fi
-  [[ -n "$user_id" ]] || user_id=$(jq -r 'first(.users[]|select(.enabled)|.id) // empty' <<<"$node")
+  [[ -n "$user_id" ]] || user_id=$(jq -r 'first(.users[]|select(.enabled and (.id|startswith("guest-")|not))|.id) // empty' <<<"$node")
   [[ -n "$user_id" ]] || return 1
   user=$(state_get_user "$id" "$user_id") || return 1
   [[ -n "$user" ]] || return 1
@@ -321,7 +323,7 @@ export_xray_client_config() (
         outbounds=$(jq --argjson outbound "$outbound" '. + [$outbound]' <<<"$outbounds") || return 1
       elif [[ -n "$selected_node" ]]; then return 1
       else log_warn "Xray 配置已排除无法转换的节点：$id/$user_id。"; fi
-    done < <(jq -r --arg user "$selected_user" '.users[]|select(if $user=="" then .enabled else .id==$user end)|.id' <<<"$node")
+    done < <(jq -r --arg user "$selected_user" '.users[]|select(if $user=="" then .enabled and (.id|startswith("guest-")|not) else .id==$user end)|.id' <<<"$node")
   done < <(jq -c --arg id "$selected_node" '.nodes[]?|select(if $id=="" then .enabled else .id==$id end)' "$SBM_STATE")
   [[ "$outbounds" != '[]' ]] || { log_error '没有可导出的 Xray VLESS 节点。'; return 1; }
   first=$(jq -r '.[0].tag' <<<"$outbounds") || return 1
@@ -360,7 +362,7 @@ export_vless_compatibility_json() {
           jq -cn --arg id "$id" --arg user "$user_id" --arg format "$mode" --argjson result "$result" \
             '{node_id:$id,user_id:$user,format:$format,supported:$result.ok,reason:($result.reason // null)}' || return 1
         done
-      done < <(jq -r --arg u "$only_user" '.users[]|select(.enabled and ($u=="" or .id==$u))|.id' <<<"$node")
+      done < <(jq -r --arg u "$only_user" '.users[]|select(.enabled and (if $u=="" then (.id|startswith("guest-")|not) else .id==$u end))|.id' <<<"$node")
     done < <(jq -c --arg n "$only_node" '.nodes[]?|select(.enabled and ($n=="" or .id==$n))' "$SBM_STATE")
   } | jq -s .
 }
