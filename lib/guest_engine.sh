@@ -16,6 +16,10 @@ SBM_GUEST_JQ_OK='
   def guest_ok:
     (.protocol|IN("vless","vmess","trojan","hysteria2","vmess-ws-cf","vless-ws-cf"))
     or (.protocol=="shadowsocks" and (.credential_mode // "legacy")=="multi");
+  # Shadowsocks 2022 with AES can hold several users once it has a server key.
+  def guest_ready:
+    if .protocol=="shadowsocks" and .enabled==true and (.credential_mode // "legacy")=="legacy"
+      and ((.method // "")|startswith("2022-blake3-aes-")) then .credential_mode="multi" else . end;
 '
 
 # Before the list is applied (the lock is held): the ledger gets a mark that
