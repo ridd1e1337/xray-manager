@@ -41,6 +41,25 @@ guest_engine_after() {
   ' --slurpfile state "$SBM_STATE"
 }
 
+# Addresses a guest may not come from: rules put before all others.
+guest_engine_rules() {
+  jq -c '[(.guests // [])[] | select(.enabled==true and ((.blocked // [])|length)>0)
+    | {type:"field",user:["regexp:[:@]guest-"+.id+"$"],source:.blocked,outboundTag:"block"}]' "$1"
+}
+
+# {ID: [address, …]} of the guests connected at this moment.
+guest_engine_ips() {
+  local key ips map='{}'
+  if [[ $EUID -ne 0 ]] || ! user_limits_xray_ready; then printf '{}\n'; return 0; fi
+  while IFS= read -r key; do
+    [[ -n "$key" ]] || continue
+    ips=$(user_limits_online_ips "$key")
+    [[ "$ips" != '[]' ]] || continue
+    map=$(jq -c --arg id "${key##*:guest-}" --argjson ips "$ips" '.[$id]=(((.[$id] // []) + $ips)|unique)' <<<"$map") || return 1
+  done < <(jq -r '.nodes[]? | select(.enabled==true) | .id as $n | .users[] | select(.enabled==true and (.id|startswith("guest-"))) | "\($n):\(.id)"' "$SBM_STATE")
+  printf '%s\n' "$map"
+}
+
 guest_engine_uninstall() { return 0; }
 
 # Xray keeps its counters in memory. Each time the panel asks, they are moved

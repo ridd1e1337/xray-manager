@@ -362,9 +362,12 @@ xray_render_config() {
     prefer_ipv6) ip_strategy=UseIPv6v4;; ipv4_only) ip_strategy=UseIPv4;; *) ip_strategy=UseIPv4v6;;
   esac
   routing=$(jq -c --arg s "$ip_strategy" '.outbounds |= map(if .tag=="direct" then .streamSettings.sockopt.domainStrategy=$s else . end)' <<<"$routing") || return 1
+  if declare -F guest_engine_rules >/dev/null 2>&1; then
+    routing=$(jq -c --argjson front "$(guest_engine_rules "$state")" 'if ($front|length)>0 then .routing.rules=($front + (.routing.rules // [])) else . end' <<<"$routing") || return 1
+  fi
   jq -n --argjson access "$(jq -r '.settings.xray_access_log // false' "$state")" --argjson inbounds "$inbounds" --argjson routing "$routing" --arg loglevel "$loglevel" --arg api "$SBM_XRAY_API_SOCKET,0600" '{
     log:({loglevel:$loglevel} + (if $access then {} else {access:"none"} end)),
-    api:{tag:"api",services:["StatsService","HandlerService"]},
+    api:{tag:"api",services:["StatsService","HandlerService","RoutingService"]},
     stats:{},
     policy:{levels:{"0":{statsUserUplink:true,statsUserDownlink:true,statsUserOnline:true}},
       system:{statsInboundUplink:true,statsInboundDownlink:true,statsOutboundUplink:true,statsOutboundDownlink:true}},
@@ -463,7 +466,8 @@ xray_running_record() (
     && mv -f "$SBM_XRAY_RUNNING.new" "$SBM_XRAY_RUNNING"
 )
 
-# Replace inbounds in the running process. PLAN: {remove:[tag],cut:[port],add:[inbound]}.
+# Replace inbounds, and the routing rules when "routing" is given, in the
+# running process. PLAN: {remove:[tag],cut:[port],add:[inbound],routing?}.
 # Xray keeps the established connections of a removed inbound, so ports whose
 # credentials were withdrawn are cut here, while nothing listens on them.
 xray_hot_swap() (
@@ -473,6 +477,9 @@ xray_hot_swap() (
   trap 'rm -rf -- "$dir"' EXIT
   chmod 0700 "$dir" && jq '{inbounds:.add}' <<<"$plan" >"$dir/add.json" || return 1
   mapfile -t tags < <(jq -r '.remove[]' <<<"$plan")
+  if jq -e '.routing!=null' <<<"$plan" >/dev/null; then
+    jq '{routing:.routing}' <<<"$plan" >"$dir/rules.json" && xray_api adrules "$dir/rules.json" >"$log" 2>&1 || return 1
+  fi
   if (( ${#tags[@]} )); then xray_api rmi "${tags[@]}" >"$log" 2>&1 || return 1; fi
   while IFS= read -r port; do
     [[ "$port" =~ ^[0-9]+$ ]] && command_exists ss || return 1
@@ -483,6 +490,7 @@ xray_hot_swap() (
 )
 
 # Apply a configuration that differs from the running one only in its inbounds
+# and (without balancers, which would start over) its routing rules
 # without a restart, so other nodes keep their connections. Any failure makes
 # the caller restart Xray, which always ends in the configuration on disk.
 xray_hot_apply() {
@@ -494,13 +502,15 @@ xray_hot_apply() {
     def people: [(.settings // {})|(.clients,.users,.accounts)|arrays|.[]];
     def rest: (.settings // {})|del(.clients,.users,.accounts);
     .config as $o | $new[0] as $n
-    | if ($o|del(.inbounds)) != ($n|del(.inbounds)) or any(($o.inbounds+$n.inbounds)[]; .tag==null) then empty else
+    | ($o.routing.rules != $n.routing.rules) as $rules
+    | if ($o|del(.inbounds,.routing.rules)) != ($n|del(.inbounds,.routing.rules)) or ($rules and $n.routing.balancers!=null) or any(($o.inbounds+$n.inbounds)[]; .tag==null) then empty else
         ($o.inbounds|bytag) as $a | ($n.inbounds|bytag) as $b
-        | if $a==$b or $a["api-in"]!=$b["api-in"] or ($b|length)!=($n.inbounds|length) then empty else
+        | if ($a==$b and ($rules|not)) or $a["api-in"]!=$b["api-in"] or ($b|length)!=($n.inbounds|length) then empty else
             {remove:[$a|keys[] as $t|select($a[$t]!=$b[$t])|$t],
              cut:[$a|keys[] as $t|$a[$t] as $x|$b[$t] as $y|select($x!=$y)
                |select($y==null or ($x|rest)!=($y|rest) or (($x|people)-($y|people)|length)>0)|$x.port],
              add:[$n.inbounds[]|select(.!=$a[.tag])]}
+              + (if $rules then {routing:{rules:$n.routing.rules}} else {} end)
           end end' "$SBM_XRAY_RUNNING") || return 1
   [[ -n "$plan" ]] && xray_hot_swap "$plan" && service_active "$SBM_XRAY_SERVICE" && xray_running_record
 }
