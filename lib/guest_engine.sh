@@ -39,10 +39,24 @@ guest_engine_after() {
 
 guest_engine_uninstall() { return 0; }
 
+# Xray keeps its counters in memory. Each time the panel asks, they are moved
+# into the ledger if nobody else holds the lock, so that a crash or a reboot
+# loses a minute of counting at most.
+guest_engine_collect() {
+  [[ $EUID -eq 0 && $(jq '(.guests // [])|length' "$SBM_STATE" 2>/dev/null) != 0 ]] || return 0
+  ensure_runtime_dirs
+  (
+    exec 9>"$SBM_LOCK"
+    flock -n 9 || exit 0
+    user_usage_collect_unlocked || true
+  ) || true
+}
+
 # What guest.sh reports. The ledger is read before Xray so that a collection
 # running in between can only make this answer too small, never too large.
 guest_engine_usage() {
   local stored='{"epoch":"","users":{}}' live='{}' output metered=false
+  guest_engine_collect
   if [[ -s "$SBM_USER_USAGE" ]] && user_usage_validate "$SBM_USER_USAGE"; then
     stored=$(jq -c '{epoch:(.guest_epoch // ""), users:(.users | with_entries(select(.key|test(":guest-[a-z0-9]+$"))))}' "$SBM_USER_USAGE") || return 1
   fi
