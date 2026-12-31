@@ -361,7 +361,7 @@ xray_render_config() {
   case "$(jq -r '.settings.outbound_ip_strategy // "prefer_ipv4"' "$state")" in
     prefer_ipv6) ip_strategy=UseIPv6v4;; ipv4_only) ip_strategy=UseIPv4;; *) ip_strategy=UseIPv4v6;;
   esac
-  routing=$(jq -c --arg s "$ip_strategy" '.outbounds |= map(if .tag=="direct" then .streamSettings.sockopt.domainStrategy=$s else . end)' <<<"$routing") || return 1
+  routing=$(jq -c --arg s "$ip_strategy" '.outbounds |= map(if .tag=="direct" or .tag=="direct-lan" then .streamSettings.sockopt.domainStrategy=$s else . end)' <<<"$routing") || return 1
   if declare -F guest_engine_rules >/dev/null 2>&1; then
     routing=$(jq -c --argjson front "$(guest_engine_rules "$state")" 'if ($front|length)>0 then .routing.rules=($front + (.routing.rules // [])) else . end' <<<"$routing") || return 1
   fi

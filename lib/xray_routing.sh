@@ -9,7 +9,13 @@
 # `xray run -test` before installation.
 
 SBM_XRAY_OUTBOUNDS_SECRET="${SBM_XRAY_OUTBOUNDS_SECRET:-$SBM_SECRETS/xray-outbounds.json}"
-XRAY_RESERVED_TAGS='["direct","block","api","api-in"]'
+XRAY_RESERVED_TAGS='["direct","direct-lan","block","api","api-in"]'
+# What nobody may reach through "direct": this machine, its private networks
+# and the cloud's metadata services (Xray checks the resolved address). It
+# blocks part of this by itself for some protocols only. "direct-lan" is the
+# same exit without the check, for rules that name addresses (route add --ip)
+# and for port forwards.
+XRAY_PRIVATE_CIDR='["0.0.0.0/8","10.0.0.0/8","100.64.0.0/10","127.0.0.0/8","168.63.129.16/32","169.254.0.0/16","172.16.0.0/12","192.0.0.0/24","192.168.0.0/16","224.0.0.0/4","::/127","fc00::/7","fe80::/10","ff00::/8"]'
 
 xray_outbounds_read() {
   if [[ -s "$SBM_XRAY_OUTBOUNDS_SECRET" ]]; then jq -c "$XRAY_OUTBOUND_JQ"'map_values(xray_flat|xray_mux)' "$SBM_XRAY_OUTBOUNDS_SECRET"
@@ -65,9 +71,11 @@ xray_routing_validate_state() {
 
 # Translate structured rules into native Xray routing rules.
 xray_routing_render() {
-  local state=$1 outbounds
+  local state=$1 outbounds check=finalRules
   outbounds=$(xray_outbounds_read) || return 1
-  jq -c --argjson secret "$outbounds" '
+  # Renamed in 26.12.22; the old name still works there but logs a warning.
+  ! version_ge "$(core_current_version || true)" 26.12.22 || check=firewall
+  jq -c --argjson secret "$outbounds" --argjson cidr "$XRAY_PRIVATE_CIDR" --arg check "$check" '
     (.xray_routing // {}) as $r |
     def target: if .balancer!=null then {balancerTag:.balancer} else {outboundTag:.outbound} end;
     def via($o): if ($o.via // null)==null then . else
@@ -75,8 +83,13 @@ xray_routing_render() {
       else .streamSettings=((.streamSettings // {}) | .sockopt=((.sockopt // {}) + {dialerProxy:$o.via})) end end;
     ([($r.outbounds // [])[] | . as $o | ($secret[$o.tag] + {tag:$o.tag}) | via($o)]) as $custom |
     ($r.balancers // []) as $balancers |
+    [.nodes[]? | select(.enabled==true and .protocol=="tunnel") | "in-"+.id] as $forwards |
+    def names_ips: .ip!=null and (.ip|tostring|contains("!")|not); # "not in China" is no wish for the LAN
+    def lan: if .outboundTag=="direct" and names_ips then .outboundTag="direct-lan" else . end;
     {
-      outbounds: ([{tag:"direct",protocol:"freedom"}] + $custom + [{tag:"block",protocol:"blackhole"}]),
+      outbounds: ([{tag:"direct",protocol:"freedom",settings:{($check):[{action:"block",ip:$cidr}]}}]
+        + (if ($forwards|length)>0 or any(($r.rules // [])[]; .outbound=="direct" and names_ips)
+           then [{tag:"direct-lan",protocol:"freedom",settings:{($check):[{action:"allow"}]}}] else [] end) + $custom + [{tag:"block",protocol:"blackhole"}]),
       routing: ({domainStrategy:($r.domain_strategy // "AsIs"),
         rules: (
           [($r.rules // [])[] |
@@ -87,7 +100,9 @@ xray_routing_render() {
               + (if .ip!=null then {ip:(.ip|split(","))} else {} end)
               + (if .network!=null then {network:.network} else {} end)
               + (if .port!=null then {port:.port} else {} end)
-              + target)] +
+              + target | lan)] +
+          (if ($forwards|length)>0 and (($r.default // null)==null or $r.default.outbound=="direct")
+           then [{type:"field",inboundTag:$forwards,outboundTag:"direct-lan"}] else [] end) +
           (if ($r.default // null)==null then [] else [{type:"field",network:"tcp,udp"} + ($r.default|target)] end))}
         + (if ($balancers|length)==0 then {} else {balancers:[$balancers[] |
             {tag,selector:.selectors,strategy:{type:.strategy}} + (if .fallback==null then {} else {fallbackTag:.fallback} end)]} end)),

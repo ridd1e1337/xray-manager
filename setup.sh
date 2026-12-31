@@ -388,7 +388,7 @@ $SBM_LOG_DIR/*.log {
   missingok
   notifempty
   copytruncate
-  su $SBM_SERVICE_USER $SBM_SERVICE_USER
+  su root $SBM_SERVICE_USER
 }
 EOF_LOGROTATE
   chmod 0644 "$SBM_LOGROTATE_FILE"
@@ -547,7 +547,10 @@ fi
 chown root:"$SBM_SERVICE_USER" "$SBM_ETC" "$SBM_GENERATED_DIR" "$SBM_CERTS" 2>/dev/null || true
 chown root:"$SBM_SERVICE_USER" "$SBM_VAR" 2>/dev/null || true
 chown root:root "$SBM_RUN" 2>/dev/null || true
-chown "$SBM_SERVICE_USER":"$SBM_SERVICE_USER" "$SBM_VAR/dashboard" "$SBM_LOG_DIR" 2>/dev/null || true
+chown "$SBM_SERVICE_USER":"$SBM_SERVICE_USER" "$SBM_VAR/dashboard" 2>/dev/null || true
+# Root writes in the log directory, so the services only get to read it.
+chown root:"$SBM_SERVICE_USER" "$SBM_LOG_DIR" 2>/dev/null || true
+rm -f "$SBM_LOG_DIR/substore-remote.log"
 [[ ! -d "$SBM_VAR/cloudflared-home" ]] || chown "$SBM_SERVICE_USER":"$SBM_SERVICE_USER" "$SBM_VAR/cloudflared-home" 2>/dev/null || true
 chmod 0750 "$SBM_ETC" "$SBM_GENERATED_DIR" "$SBM_CERTS" "$SBM_VAR" "$SBM_VAR/dashboard" "$SBM_LOG_DIR"
 [[ ! -d "$SBM_VAR/cloudflared-home" ]] || chmod 0750 "$SBM_VAR/cloudflared-home"

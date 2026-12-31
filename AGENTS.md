@@ -23,6 +23,10 @@ Follow the existing Conventional Commit style: `feat:`, `fix:`, or `chore:` foll
 
 For every completed change, increment `VERSION`, synchronize the fallback and current-version documentation, update `CHANGELOG.md`, then commit and push to the GitHub repository. Keep Alpine/BusyBox and OpenRC compatibility alongside Debian/systemd.
 
+## Releases
+
+Pushing to `main` is the rollout: machines update themselves daily. They run a download only if `RELEASE.sha256` / `RELEASE.sig` match the key pinned in `install.sh` and the version is not older than theirs. After raising `VERSION`: `git add -A && ./sign-release.sh`, commit, `./sign-release.sh --check`, push. The private key is `/root/.config/manager-release/signing-key.pem` on the controller only, the same for both managers; without it no machine accepts an update, so a new key must be pinned by a release still signed with the old one. Files with `export-ignore` in `.gitattributes` are not part of a release.
+
 ## Security & Configuration Tips
 
 Treat backups, exports, API tokens, node credentials, and private keys as secrets. Never commit generated configs or runtime data. Verify downloaded artifacts and retain least-privilege service settings. Ordinary installation and node operations must not automatically alter host firewalls. Explicit VPS initialization (`xm vps init` or installer `--init-vps`) installs Caddy/UFW/Fail2ban and opens 22/TCP, 80/TCP, 443/TCP and 443/UDP while preserving the current SSH port and existing rules.
