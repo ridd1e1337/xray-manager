@@ -22,6 +22,7 @@ tunnel_node_origin_h2() {
 tunnel_presets_json() {
   jq -cn '[{id:"vless-xhttp",name:"VLESS + XHTTP（推荐，带加密和请求混淆）"},
     {id:"vless-stealth",name:"隐蔽优先：VLESS + XHTTP packet-up + ECH（隐藏域名，只用一条连接）"},
+    {id:"vless-ws-ech",name:"隐蔽 + 快速：VLESS + WebSocket + ECH（隐藏域名，单线程下载快，连接数多）"},
     {id:"vless-ws",name:"VLESS + WebSocket（带加密）"},
     {id:"vless-ws-plain",name:"VLESS + WebSocket（不加密，sing-box 客户端可用）"},
     {id:"vmess-ws",name:"VMess + WebSocket"}]'
@@ -43,6 +44,7 @@ tunnel_preset_args() {
     # setting, so it goes into the outbound half and travels with the link.
     vless-stealth) printf '%s\n' vless --transport xhttp --xhttp-mode packet-up --cloudflare --cloudflare-ech on \
       --xray-outbound-json '{"streamSettings":{"xhttpSettings":{"xmux":{"maxConnections":1}}}}';;
+    vless-ws-ech) printf '%s\n' vless --transport ws --cloudflare --cloudflare-ech on;;
     vless-ws) printf '%s\n' vless --transport ws --cloudflare;;
     vless-ws-plain) printf '%s\n' vless --transport ws --cloudflare --vless-auth none;;
     vmess-ws) printf '%s\n' vmess-ws-cf;;

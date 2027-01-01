@@ -35,6 +35,12 @@ sing-box 没有 XHTTP，也不支持 VLESS 加密，所以只剩不加密的 Web
 
 `xm tunnel new vless-stealth <域名>`，或面板添加节点时选「隐蔽优先（Cloudflare）」再建隧道：XHTTP packet-up + ECH + XMUX 单连接（`maxConnections: 1`）。外面只看到有人用一条连接访问 Cloudflare 上的某个网站。mihomo 1.19.36 和 FlClash 内核在固定隧道上实测可用。Cloudflare 自己仍知道域名、流量大小和来源 IP。
 
+Cloudflare 对普通 HTTP 响应的单条流在远距离下限速：新加坡到美东实测约 19 Mbps，隧道后面换成普通文件服务也一样，与 Xray、HTTP/2 / HTTP/3、隧道用 QUIC 都无关；32 条流合计仍有 600 Mbps 以上。WebSocket 不受这个限制，同一路线单条流约 280 Mbps。
+
+要隐藏域名又要单线程快，用 `xm tunnel new vless-ws-ech <域名>`（「隐蔽 + 快速」）：WebSocket + ECH，抓包同样看不到域名，但每个代理连接各开一条到 Cloudflare 的连接。
+
+客户端地址仍是域名时，连接前的普通 DNS 查询会露出它；设了优选 IP（面板「CF 优选」或 `xm tunnel preferred`）就不会查。
+
 ## 限制
 
 - Quick Tunnel（trycloudflare.com）跑不通 XHTTP，要用固定隧道。

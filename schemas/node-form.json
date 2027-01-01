@@ -4690,6 +4690,17 @@
      }
     },
     {
+     "label": "隐蔽 + 快速（Cloudflare）",
+     "note": "WebSocket + 隐藏域名（ECH）；单线程下载比「隐蔽优先」快得多，代价是每个连接各开一条",
+     "values": {
+      "security": "none",
+      "transport": "ws",
+      "cloudflare": true,
+      "cloudflare_ech": "on",
+      "vless_auth": "mlkem768"
+     }
+    },
+    {
      "label": "WebSocket + Cloudflare 隧道",
      "values": {
       "security": "none",

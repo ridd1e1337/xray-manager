@@ -4,6 +4,10 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.101
+
+- 新增「隐蔽 + 快速」模板：WebSocket + Cloudflare + 隐藏域名（ECH）。远距离单线程下载比「隐蔽优先」快十倍以上，代价是每个连接各开一条。用 `xm tunnel new vless-ws-ech <域名>`，面板的「一键搭建节点」和「常用组合」里也有。
+
 ## 0.1.0-alpha.100
 
 - 新增「隐蔽优先」模板：XHTTP packet-up + Cloudflare + 隐藏域名（ECH）+ 单连接。一步建好用 `xm tunnel new vless-stealth <域名>`（面板：隧道页「一键搭建节点」），添加节点的「常用组合」里也有。
