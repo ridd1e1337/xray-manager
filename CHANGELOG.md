@@ -4,6 +4,10 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.100
+
+- 新增「隐蔽优先」模板：XHTTP packet-up + Cloudflare + 隐藏域名（ECH）+ 单连接。一步建好用 `xm tunnel new vless-stealth <域名>`（面板：隧道页「一键搭建节点」），添加节点的「常用组合」里也有。
+
 ## 0.1.0-alpha.99
 
 - 所有协议的节点用户都不能通过节点访问这台机器自己的 127.0.0.1、内网和云厂商元数据地址；Tunnel 节点和按 IP 写的直连规则不受影响。

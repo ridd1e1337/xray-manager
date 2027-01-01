@@ -31,8 +31,13 @@ sing-box 没有 XHTTP，也不支持 VLESS 加密，所以只剩不加密的 Web
 - 经 Sub-Store：mihomo 的文件会带上；Surge 的文件里这个节点会消失（Surge 只接受写死的 ECH 配置，而 Cloudflare 的会轮换）。
 - 客户端要先用 DoH（223.5.5.5）查一次 ECH 配置，查不到就连不上。
 
+## 隐蔽优先
+
+`xm tunnel new vless-stealth <域名>`，或面板添加节点时选「隐蔽优先（Cloudflare）」再建隧道：XHTTP packet-up + ECH + XMUX 单连接（`maxConnections: 1`）。外面只看到有人用一条连接访问 Cloudflare 上的某个网站。mihomo 1.19.36 和 FlClash 内核在固定隧道上实测可用。Cloudflare 自己仍知道域名、流量大小和来源 IP。
+
 ## 限制
 
+- Quick Tunnel（trycloudflare.com）跑不通 XHTTP，要用固定隧道。
 - XHTTP 的 stream-up、stream-one 要在 Cloudflare 该域名的「网络」里打开 gRPC；没开时只有 packet-up 能用。脚本会让 cloudflared 用 HTTPS + HTTP/2 回源，不用另外设置。
 - 节点自身不能再套 TLS 或 Reality，传输只能是 ws、xhttp、httpupgrade；gRPC、raw 不行。
 - FinalMask 只有 fragment 能过 Cloudflare（Xray 客户端实测）；sudoku 实测不通，其余类型未测，一律拒绝。

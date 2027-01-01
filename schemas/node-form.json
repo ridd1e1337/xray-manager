@@ -4675,6 +4675,21 @@
      }
     },
     {
+     "label": "隐蔽优先（Cloudflare）",
+     "note": "XHTTP packet-up + 隐藏域名（ECH）+ 单连接；外面看不到你的域名和机器 IP",
+     "values": {
+      "security": "none",
+      "transport": "xhttp",
+      "xhttp_mode": "packet-up",
+      "cloudflare": true,
+      "cloudflare_ech": "on",
+      "vless_auth": "mlkem768",
+      "xmux_connections": "1",
+      "port": "28443",
+      "path": ""
+     }
+    },
+    {
      "label": "WebSocket + Cloudflare 隧道",
      "values": {
       "security": "none",
