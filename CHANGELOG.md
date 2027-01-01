@@ -4,6 +4,13 @@ xray-manager 由 sb-manager 0.1.0-alpha.82 拆分而来，此后独立编号；�
 
 ## Unreleased
 
+## 0.1.0-alpha.102
+
+- 防火墙可以选择放行哪些端口：`xm firewall ports --all` 列出所有对外端口，`xm firewall ufw --only <端口>` 只开放 SSH、80、443、节点和选中的端口，Docker 发布的端口也一并管住。3 分钟内没有 `xm firewall confirm` 就自动撤销。
+- 修复旧 UFW 规则残留时启用防火墙会断开整台机器的问题。
+- 修改节点的端口或传输方式后，它的 Cloudflare 隧道自动跟上；更新不了时撤回修改。
+- 分享用户可以只给 Cloudflare 节点（面板「分享」里的开关）。
+
 ## 0.1.0-alpha.101
 
 - 新增「隐蔽 + 快速」模板：WebSocket + Cloudflare + 隐藏域名（ECH）。远距离单线程下载比「隐蔽优先」快十倍以上，代价是每个连接各开一条。用 `xm tunnel new vless-ws-ech <域名>`，面板的「一键搭建节点」和「常用组合」里也有。

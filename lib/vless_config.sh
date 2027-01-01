@@ -374,11 +374,12 @@ vless_server_options_check() {
 }
 
 _node_vless_configure() {
-  local id=$1 node previous candidate secret domain security kind port old_kind old_port
+  local id=$1 node previous candidate secret domain security kind port old_kind old_port origin
   shift
   [[ ${SBM_DRY_RUN:-0} != 1 ]] || { log_error 'VLESS 参数变更不接受 --dry-run。'; return 1; }
   previous=$(state_get_node "$id") || return 1
   [[ -n "$previous" ]] && xray_stream_protocol "$(jq -r '.protocol' <<<"$previous")" || { log_error '请选择 VLESS、VMess、Trojan 或 Shadowsocks 节点。'; return 1; }
+  origin=$(tunnel_node_origin "$id")
   node=$(vless_config_apply "$previous" "$@") || return 1
   domain=$(jq -r '.domain // ""' <<<"$node"); security=$(jq -r '.security' <<<"$node")
   if [[ "$security" != none ]]; then validate_domain "$domain" || { log_error 'TLS/Reality 需要有效域名。'; return 1; }; fi
@@ -406,6 +407,7 @@ _node_vless_configure() {
   state_normalize_v2_file "$candidate" || { rm -f "$candidate"; return 1; }
   apply_candidate_state "$candidate" vless-configure || { rm -f "$candidate"; return 1; }
   rm -f "$candidate"
+  tunnel_follow_node "$id" "$origin" || return 1
   log_ok "传输与安全层参数已更新：$id"
 }
 

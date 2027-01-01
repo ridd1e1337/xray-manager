@@ -88,6 +88,10 @@ service user differ from sb-manager so both managers can run on one host.
   change inbounds, and a loopback port could be reached through a proxy node; ordinary operations never change the
   host firewall (only explicit `xm vps init` / `--init-vps` does).
 
+## Host firewall: chosen ports
+
+`xm firewall ufw --only LIST` leaves SSH, 80, 443, the nodes of both managers and LIST open and removes other plain allow rules; rules with conditions stay. Ports published by Docker bypass INPUT, so they are closed in the chain `MANAGED-DOCKER`, written as a marked block into `/etc/ufw/after.init`. The previous UFW files are kept until `firewall confirm`; without it a timer runs `firewall undo` after three minutes. Every way of enabling UFW first removes `ufw-*` chains that INPUT does not use and then checks the hook.
+
 ## Runtime files
 
 Everything lives under `/etc/xray-manager`, `/var/lib/xray-manager`,
