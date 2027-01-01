@@ -29,15 +29,19 @@ source "$SRC_DIR/lib/common.sh"
 source "$SRC_DIR/lib/dependencies.sh"
 SBM_JOURNAL_CONFIG="${SBM_JOURNAL_CONFIG:-$(dirname "$SETUP_SYSTEMD_DIR")/journald@xray-manager.conf}"
 
-setup_rollback_on_error() {
+# On every way out before the end, `exit 1` and `die` included.
+setup_rollback_on_exit() {
   local rc=$? restore_rc=0 path target
-  trap - ERR
+  trap - EXIT
+  [[ "$SETUP_MUTATED" == 1 ]] || exit "$rc"
   set +e
   if [[ "$SETUP_MUTATED" == 1 && -n "$SETUP_ROLLBACK_DIR" && -d "$SETUP_ROLLBACK_DIR" ]]; then
     printf '[ROLLBACK] 安装失败，正在恢复上一版程序和服务定义…\n' >&2
     if [[ -d "$SETUP_ROLLBACK_DIR/program" ]]; then
       find "$TARGET_LIB" -mindepth 1 -maxdepth 1 ! -name cores -exec rm -rf {} + || restore_rc=1
       cp -a "$SETUP_ROLLBACK_DIR/program"/. "$TARGET_LIB"/ || restore_rc=1
+      # cp also carried over the mode of the private backup directory.
+      chmod 0755 "$TARGET_LIB" || restore_rc=1
     fi
     rm -f "$SETUP_SYSTEMD_DIR/xm-xray.service" "$SETUP_SYSTEMD_DIR/xm-openlist.service" "$SETUP_SYSTEMD_DIR/xm-cloudflared.service" "$SETUP_SYSTEMD_DIR/xm-nginx-stream.service" \
       "$SETUP_SYSTEMD_DIR/xm-core-update.service" "$SETUP_SYSTEMD_DIR/xm-core-update.timer" \
@@ -48,7 +52,7 @@ setup_rollback_on_error() {
       "$SETUP_SYSTEMD_DIR/xm-traffic-sync.service" "$SETUP_SYSTEMD_DIR/xm-traffic-sync.timer" \
       "$SETUP_SYSTEMD_DIR/xm-health-check.service" "$SETUP_SYSTEMD_DIR/xm-health-check.timer"
     rm -f "$SETUP_SYSTEMD_DIR/xm-maintenance.service" "$SETUP_SYSTEMD_DIR/xm-maintenance.timer"
-    [[ ! -d "$SETUP_ROLLBACK_DIR/systemd" ]] || cp -a "$SETUP_ROLLBACK_DIR/systemd"/. "$SETUP_SYSTEMD_DIR"/ || restore_rc=1
+    [[ -z "$(ls -A "$SETUP_ROLLBACK_DIR/systemd" 2>/dev/null)" ]] || cp -a "$SETUP_ROLLBACK_DIR/systemd"/. "$SETUP_SYSTEMD_DIR"/ || restore_rc=1
     if [[ -f "$SETUP_ROLLBACK_DIR/journal.conf" ]]; then cp -a "$SETUP_ROLLBACK_DIR/journal.conf" "$SBM_JOURNAL_CONFIG"
     else rm -f "$SBM_JOURNAL_CONFIG"; fi
     if [[ ! -f "$SETUP_ROLLBACK_DIR/systemd/xm-maintenance.timer" ]]; then
@@ -60,7 +64,7 @@ setup_rollback_on_error() {
       rm -f "$SETUP_SYSTEMD_DIR/timers.target.wants/xm-manager-update.timer"
     fi
     rm -f "$SETUP_OPENRC_DIR/xm-xray" "$SETUP_OPENRC_DIR/xm-openlist" "$SETUP_OPENRC_DIR/xm-cloudflared" "$SETUP_OPENRC_DIR/xm-nginx-stream" "$SETUP_OPENRC_DIR/xm-subscription" "$SETUP_OPENRC_DIR/xm-traffic"
-    [[ ! -d "$SETUP_ROLLBACK_DIR/openrc" ]] || cp -a "$SETUP_ROLLBACK_DIR/openrc"/. "$SETUP_OPENRC_DIR"/ || restore_rc=1
+    [[ -z "$(ls -A "$SETUP_ROLLBACK_DIR/openrc" 2>/dev/null)" ]] || cp -a "$SETUP_ROLLBACK_DIR/openrc"/. "$SETUP_OPENRC_DIR"/ || restore_rc=1
     rm -f "$SETUP_PERIODIC_DIR/15min/xm-health-check"
     if [[ -f "$SETUP_ROLLBACK_DIR/periodic/xm-health-check" ]]; then
       mkdir -p "$SETUP_PERIODIC_DIR/15min"
@@ -87,6 +91,8 @@ setup_rollback_on_error() {
       done
     fi
     if declare -F runtime_services_reconcile >/dev/null 2>&1; then
+      # A core that failed several times may have used up its restarts.
+      service_reset_failed "$SBM_SERVICE"
       service_reload_manager && runtime_services_reconcile "$SETUP_CORE_TOUCHED" || restore_rc=1
     elif command -v systemctl >/dev/null 2>&1; then systemctl daemon-reload >/dev/null 2>&1 || restore_rc=1; fi
     if (( restore_rc == 0 )); then rm -rf -- "$SETUP_ROLLBACK_DIR"
@@ -95,6 +101,7 @@ setup_rollback_on_error() {
       printf '[ROLLBACK] 恢复未完成，临时记录最多保留23小时：%s\n' "$SETUP_ROLLBACK_DIR" >&2
     fi
   fi
+  setup_release_lock
   exit "$rc"
 }
 
@@ -439,12 +446,14 @@ if [[ "$src_real" != "$target_real" ]]; then
     [[ ! -f "$SETUP_PERIODIC_DIR/15min/xm-maintenance" ]] || cp -a "$SETUP_PERIODIC_DIR/15min/xm-maintenance" "$backup/periodic/"
     [[ ! -f "$SBM_JOURNAL_CONFIG" ]] || cp -a "$SBM_JOURNAL_CONFIG" "$backup/journal.conf"
     SETUP_MUTATED=1
-    trap setup_rollback_on_error ERR
+    trap setup_rollback_on_exit EXIT
   fi
   # cores/ holds the downloaded binaries and bin/ the links to them; both
   # survive a script update so --keep-core finds the running core.
   find "$TARGET_LIB" -mindepth 1 -maxdepth 1 ! -name cores ! -name bin -exec rm -rf {} + 2>/dev/null || true
   cp -a "$SRC_DIR"/. "$TARGET_LIB"/
+  # The commit counts as installed only when the setup has finished.
+  [[ ! -f "$TARGET_LIB/INSTALL_COMMIT" ]] || mv -f "$TARGET_LIB/INSTALL_COMMIT" "$TARGET_LIB/INSTALL_COMMIT.new"
   prune_runtime_payload
 else
   printf '      检测到从已安装目录执行，跳过自覆盖复制。\n'
@@ -530,7 +539,7 @@ if [[ -z "$SETUP_ROLLBACK_DIR" && -s "$SBM_STATE" ]]; then
   done
   [[ ! -f "$SBM_JOURNAL_CONFIG" ]] || cp -a "$SBM_JOURNAL_CONFIG" "$SETUP_ROLLBACK_DIR/journal.conf"
   SETUP_MUTATED=1
-  trap setup_rollback_on_error ERR
+  trap setup_rollback_on_exit EXIT
 fi
 if [[ -n "$SETUP_ROLLBACK_DIR" ]]; then
   mkdir -p "$SETUP_ROLLBACK_DIR/runtime"
@@ -684,8 +693,9 @@ if [[ -x "$SBM_CLOUDFLARED_BIN" ]] && declare -F cloudflared_prune_cached_versio
 fi
 if [[ "$NO_START" == 1 ]]; then manager_auto_reconcile 0; else manager_auto_reconcile 1; fi
 if [[ "$NO_START" == 1 ]]; then maintenance_reconcile 0; else maintenance_reconcile 1; fi
+[[ ! -f "$TARGET_LIB/INSTALL_COMMIT.new" ]] || mv -f "$TARGET_LIB/INSTALL_COMMIT.new" "$TARGET_LIB/INSTALL_COMMIT"
 SETUP_MUTATED=0
-trap - ERR
+trap - EXIT
 core_prune_cached_versions
 xray_prune_versions
 prune_setup_backups
@@ -713,7 +723,7 @@ else
   printf '\n普通安装保持防火墙设置；新 VPS 可运行 xm vps init 初始化基础环境。\n'
 fi
 
-trap - ERR
+trap - EXIT
 setup_release_lock
 # An upgrade can change exported addresses without changing node state.
 if [[ "$NO_START" != 1 ]] && jq -e '(.cf_panel // .cf_preferred // "")!="" and

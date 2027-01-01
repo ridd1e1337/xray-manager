@@ -51,10 +51,13 @@ guest_engine_rules() {
 
 # {ID: [address, …]} of the guests connected at this moment.
 guest_engine_ips() {
-  local key ips map='{}'
+  local key ips map='{}' online
   if [[ $EUID -ne 0 ]] || ! user_limits_xray_ready; then printf '{}\n'; return 0; fi
+  # Who is connected at all, in one call: "user>>>NODE:USER>>>online".
+  online=$(user_limits_xray_api statsgetallonlineusers) || online=unknown
   while IFS= read -r key; do
     [[ -n "$key" ]] || continue
+    [[ "$online" == unknown || "$online" == *">>>$key>>>"* || "$online" == *">>>${key/:/@}>>>"* ]] || continue
     ips=$(user_limits_online_ips "$key")
     [[ "$ips" != '[]' ]] || continue
     map=$(jq -c --arg id "${key##*:guest-}" --argjson ips "$ips" '.[$id]=(((.[$id] // []) + $ips)|unique)' <<<"$map") || return 1

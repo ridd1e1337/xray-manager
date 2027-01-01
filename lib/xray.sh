@@ -622,6 +622,9 @@ xray_auto_update() {
   current=$(xray_current_version) || return 1
   latest=$(xray_latest_version) || return 1
   [[ -n "$latest" && "$current" != "$latest" ]] && version_ge "$latest" "$current" || return 0
+  mkdir -p "$SBM_VAR/updates"
+  jq -n --arg now "$(now_iso)" --arg current "$current" --arg latest "$latest" --arg policy "$policy" \
+    '{checked_at:$now,current:$current,latest:$latest,policy:$policy}' >"$SBM_VAR/updates/xray.json"
   case "$policy" in
     notify) log_warn "发现 Xray 更新：$current → $latest；运行 xm core update。" ;;
     patch) [[ "${latest%.*}" == "${current%.*}" ]] || { log_warn "Xray $latest 不属于当前 ${current%.*} 系列，patch 策略不自动更新。"; return 0; }
