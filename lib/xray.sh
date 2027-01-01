@@ -369,9 +369,12 @@ xray_render_config() {
     log:({loglevel:$loglevel} + (if $access then {} else {access:"none"} end)),
     api:{tag:"api",services:["StatsService","HandlerService","RoutingService"]},
     stats:{},
-    policy:{levels:{"0":{statsUserUplink:true,statsUserDownlink:true,statsUserOnline:true}},
+    # Xray closes a connection that was quiet for connIdle seconds (300 unless
+    # told otherwise), which ends SSH, push and chat connections.
+    policy:{levels:{"0":{connIdle:3600,statsUserUplink:true,statsUserDownlink:true,statsUserOnline:true}},
       system:{statsInboundUplink:true,statsInboundDownlink:true,statsOutboundUplink:true,statsOutboundDownlink:true}},
-    inbounds:($inbounds + [{tag:"api-in",listen:$api,protocol:"dokodemo-door",settings:{address:"127.0.0.1"}}])}
+    # Cloudflare closes a WebSocket after 100 quiet seconds.
+    inbounds:(($inbounds | map(if .streamSettings.network=="ws" then .streamSettings.wsSettings.heartbeatPeriod //= 30 else . end)) + [{tag:"api-in",listen:$api,protocol:"dokodemo-door",settings:{address:"127.0.0.1"}}])}
     + ($routing | .routing.rules=([{type:"field",inboundTag:["api-in"],outboundTag:"api"}] + (.routing.rules // [])))' >"$output" || return 1
   chmod 0640 "$output" && set_group_if_exists "$SBM_SERVICE_USER" "$output"
 }
@@ -538,13 +541,14 @@ xray_service_reconcile() {
   [[ -x "$SBM_XRAY_BIN" && -s "$SBM_XRAY_CONFIG" ]] || { log_error 'Xray 程序或 VLESS 配置缺失。'; return 1; }
   if [[ "$restart" == 0 ]] && service_active "$SBM_XRAY_SERVICE"; then return 0; fi
   xray_write_service "$(init_system)" && service_reload_manager && service_enable "$SBM_XRAY_SERVICE" || return 1
-  if xray_hot_apply; then log_info '只更新了有变化的节点，其他节点的连接不受影响。'; return 0; fi
+  if xray_hot_apply; then rm -f "$SBM_RESTART_PENDING"; log_info '只更新了有变化的节点，其他节点的连接不受影响。'; return 0; fi
   # Restarting drops in-memory counters; fold them into the ledger first.
   if declare -F user_usage_collect_unlocked >/dev/null 2>&1; then user_usage_collect_unlocked || true; fi
   rm -f "$SBM_XRAY_RUNNING"
   service_restart "$SBM_XRAY_SERVICE" && service_wait_active "$SBM_XRAY_SERVICE" 20 2 || {
     service_failure_report "$SBM_XRAY_SERVICE"; return 1;
   }
+  rm -f "$SBM_RESTART_PENDING"
   xray_running_record || log_warn '未能记录 Xray 的运行配置，下次改动节点会重启 Xray。'
 }
 
