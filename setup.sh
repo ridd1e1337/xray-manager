@@ -243,14 +243,15 @@ Wants=network-online.target
 Type=oneshot
 ExecStart=$SBM_BIN_DIR/xm core auto
 EOF_UNIT
+  # Timers go by the clock: one that counts from its last run (OnUnitActiveSec)
+  # never fires again when it is restarted without a run on record.
   cat >"$SBM_SYSTEMD_DIR/xm-core-update.timer" <<'EOF_UNIT'
 [Unit]
 Description=Periodic xray-manager Xray-core update check
 
 [Timer]
-OnBootSec=15min
-OnUnitActiveSec=12h
-RandomizedDelaySec=1h
+OnCalendar=*-*-* 20:10:00 UTC
+RandomizedDelaySec=90min
 Persistent=true
 
 [Install]
@@ -309,8 +310,8 @@ EOF_UNIT
 Description=Periodic xray-manager traffic counter checkpoint
 
 [Timer]
-OnBootSec=5min
-OnUnitActiveSec=5min
+OnCalendar=*:0/5
+RandomizedDelaySec=1min
 AccuracySec=30s
 Persistent=true
 
@@ -332,8 +333,7 @@ EOF_UNIT
 Description=Periodic xray-manager health check
 
 [Timer]
-OnBootSec=10min
-OnUnitActiveSec=15min
+OnCalendar=*:0/15
 RandomizedDelaySec=2min
 Persistent=true
 
@@ -406,6 +406,8 @@ scheduler_reconcile() {
   case "$(init_system)" in
     systemd)
       systemctl enable --now xm-core-update.timer xm-acme-renew.timer xm-traffic-sync.timer xm-health-check.timer "$SBM_TRAFFIC_SERVICE"
+      # A timer that had stopped counting only takes up the new schedule this way.
+      systemctl restart xm-core-update.timer xm-traffic-sync.timer xm-health-check.timer
       ;;
     openrc)
       service_enable "$SBM_TRAFFIC_SERVICE"
@@ -629,7 +631,9 @@ if [[ -n "$SETUP_CORE_SUM" && "$SETUP_CORE_SUM" == "$(service_inputs_sum "$SBM_S
   core_kept=1
   if [[ "$SETUP_CONFIG_SUM" == "$(sha256sum "$SBM_CONFIG")" ]]; then
     core_changed=0
-    log_info '核心和配置没有变化，保持运行，现有连接不断开。'
+    # The running core may still be waiting for the configuration before this one.
+    if [[ -e "$SBM_RESTART_PENDING" ]]; then core_deferred=1
+    else log_info '核心和配置没有变化，保持运行，现有连接不断开。'; fi
   elif [[ "$NO_START" == 0 ]]; then
     core_changed=0; core_deferred=1
   fi

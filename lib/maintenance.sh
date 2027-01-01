@@ -223,7 +223,8 @@ EOF_SERVICE
 Description=Maintain xray-manager cache and one-day log retention
 [Timer]
 OnBootSec=30s
-OnUnitActiveSec=15min
+OnCalendar=*:0/15
+RandomizedDelaySec=2min
 AccuracySec=1s
 Persistent=true
 [Install]
@@ -231,7 +232,7 @@ WantedBy=timers.target
 EOF_TIMER
       chmod 0644 "$unit" "$timer"
       service_reload_manager || return 1
-      [[ "$start" != 1 ]] || systemctl enable --now xm-maintenance.timer
+      [[ "$start" != 1 ]] || { systemctl enable --now xm-maintenance.timer && systemctl restart xm-maintenance.timer; }
       ;;
     openrc)
       job="$SBM_PERIODIC_DIR/15min/xm-maintenance"
